@@ -415,14 +415,19 @@ in_out21_genstats <- in21_with_testsum |>
   left_join(
     out21_total,
     by = c("id")
-  )
+  ) |>
+  filter(sum_score != 0)
 
 in_out22_genstats <- in22_with_testsum |>
   left_join(
     out22_total,
     by = c("id")
-  )
+  ) |>
+  filter(sum_score != 0)
 ```
+
+`NB: Выкинуты отчисленные! Их нулевой итоговый балл в 2022-23 годах слишком влиятельный.`
+
 
 #### 2021-2022
 ```{r}
