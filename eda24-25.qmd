@@ -11,8 +11,6 @@ execute:
   message: false
 ---
 
-
-
 ```{r}
 #| label: setup
 #| include: false
@@ -87,8 +85,8 @@ eda <- full_data |>
     ib_answer = str_to_lower(str_squish(as.character(prior_ib_events))),
     ib_events = case_when(
       is.na(ib_answer) | ib_answer == "" ~ "Не указано",
-      ib_answer %in% no_ib_events ~ "Отрицательный ответ",
-      .default = "Ответ с деталями"
+      ib_answer %in% no_ib_events ~ "Да",
+      .default = "Нет"
     )
   )
 
@@ -138,47 +136,6 @@ categories <- eda |>
   mutate(feature = factor(feature, levels = names(category_labels), labels = unname(category_labels)))
 ```
 
-## Состав когорты
-
-
-
-```{r}
-#| label: tbl-cohort-categories
-#| tbl-cap: "Характеристики учащихся на момент поступления"
-
-categories |>
-  count(feature, level, name = "n") |>
-  group_by(feature) |>
-  mutate(percent = 100 * n / sum(n)) |>
-  ungroup() |>
-  arrange(feature, desc(n), level) |>
-  knitr::kable(
-    col.names = c("Характеристика", "Категория", "n", "%"),
-    digits = 1
-  )
-```
-
-## Вступительные испытания и успеваемость
-
-На графиках каждая точка соответствует одному учащемуся. Ящики показывают медиану и межквартильный размах.
-
-```{r}
-#| label: fig-entry-scores
-#| fig-cap: "Распределение баллов вступительных испытаний"
-#| fig-width: 9
-#| fig-height: 3.5
-
-ggplot(exam_scores, aes(x = exam_score, y = 1)) +
-  geom_boxplot(orientation = "y", width = 0.22, outlier.shape = NA) +
-  geom_point(
-    position = position_jitter(width = 0, height = 0.08, seed = 42),
-    colour = "#386D90", alpha = 0.75
-  ) +
-  facet_wrap(vars(exam), scales = "free_x") +
-  scale_y_continuous(breaks = NULL, limits = c(0.82, 1.18)) +
-  labs(x = "Вступительный балл", y = NULL) +
-  theme_minimal()
-```
 
 ```{r}
 #| label: tbl-module-scores
@@ -201,24 +158,57 @@ module_scores |>
 ```
 
 ```{r}
-#| label: fig-module-distributions
-#| fig-cap: "Распределение итоговых числовых баллов по модулям"
-#| fig-width: 9
-#| fig-height: 4.5
+#| label: fig-expelled-all-assignments
+#| fig-cap: "Баллы за задания у учащихся с отметкой об отчислении"
+#| fig-width: 12
+#| fig-height: 7
 
-module_scores |>
-  drop_na(module_score) |>
-  ggplot(aes(x = module_score, y = fct_rev(module))) +
-  geom_boxplot(orientation = "y", width = 0.32, outlier.shape = NA) +
-  geom_point(
-    position = position_jitter(width = 0, height = 0.12, seed = 42),
-    colour = "#386D90", alpha = 0.75
+tasks <- c(
+  tv_stats_hw1 = "17.09 · ТВ, ДЗ 1",
+  evidence_medicine_hw1 = "22.09 · ДМ, ДЗ 1",
+  data_viz_hw1 = "28.09 · Виз., ДЗ 1",
+  evidence_medicine_hw2 = "06.10 · ДМ, ДЗ 2",
+  evidence_medicine_final_hw = "12.10 · ДМ, финал",
+  tv_stats_hw2 = "13.10 · ТВ, ДЗ 2",
+  data_viz_hw2 = "13.10 · Виз., ДЗ 2",
+  r_stepik_hw_score = "13/27.10 · R Stepik",
+  data_management_hw1_first = "03.11 · УД, столбец 1",
+  data_management_hw1_second = "03.11 · УД, столбец 2",
+  data_viz_hw3 = "17.11 · Виз., ДЗ 3",
+  regression_hw1 = "22.12 · Регрессия",
+  sample_size_hw = "23.12 · Расчёт выборки",
+  tv_stats_statistical_methods = "Стат. методы",
+  grade_medical_data = "Медицинские данные",
+  regression_multiple_comparisons_bonus = "Регрессия, доп.",
+  research_project_grade = "Научный проект"
+)
+
+full_data |>
+  filter(is_expelled == 1) |>
+  select(stud_id, all_of(names(tasks))) |>
+  mutate(across(-stud_id, as.character)) |>
+  pivot_longer(-stud_id, names_to = "task", values_to = "record") |>
+  mutate(
+    record = str_squish(record),
+    score = case_when(
+      is.na(record) | record == "" | str_to_lower(record) == "не сдано" ~ 0,
+      .default = suppressWarnings(as.numeric(record))
+    ),
+    task = factor(task, levels = names(tasks), labels = unname(tasks))
+  ) |>
+  ggplot(aes(x = task, y = score, group = stud_id)) +
+  geom_line(colour = "#B74332", na.rm = TRUE) +
+  geom_point(colour = "#B74332", size = 2, na.rm = TRUE) +
+  facet_wrap(vars(stud_id), ncol = 1) +
+  scale_y_continuous(breaks = seq(0, 100, by = 25)) +
+  labs(
+    x = "Задание",
+    y = "Балл",
   ) +
-  labs(x = "Итоговый балл модуля", y = NULL) +
-  theme_minimal()
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
 ```
 
-### Вступительные баллы и результаты модулей
 
 ```{r}
 #| label: fig-entrance-section-heatmap
@@ -269,8 +259,6 @@ ggplot(entrance_section_heatmap, aes(x = section, y = fct_rev(module), fill = rh
   theme(panel.grid = element_blank())
 ```
 
-## Признаки, связанные с исходами
-
 
 ```{r}
 #| label: tbl-outcomes
@@ -313,49 +301,136 @@ exam_scores |>
   theme(legend.position = "none")
 ```
 
-### Доли исходов по категориям
-
-Подпись рядом с точкой показывает число учащихся с исходом и общее число учащихся с доступным исходом в категории.
 
 ```{r}
-#| label: fig-category-outcomes
-#| fig-cap: "Доли исходов по характеристикам при поступлении"
+#| label: fig-role-correlations
+#| fig-cap: "Корреляции Спирмена между родом деятельности и итоговыми баллами"
+#| fig-width: 9
+#| fig-height: 5.5
+
+roles <- c("Академия", "Студенты", "Индустрия")
+
+role_indicators <- eda |>
+  filter(role_group %in% roles) |>
+  select(stud_id, role_group) |>
+  expand_grid(role = roles) |>
+  mutate(
+    in_group = as.integer(role_group == role),
+    role = factor(role, levels = roles)
+  )
+
+role_correlations <- module_scores |>
+  drop_na(module_score) |>
+  inner_join(role_indicators, by = "stud_id", relationship = "many-to-many") |>
+  group_by(module, role) |>
+  summarise(
+    n_group = sum(in_group),
+    n_other = n() - n_group,
+    rho = cor(in_group, module_score, method = "spearman"),
+    .groups = "drop"
+  ) |>
+  mutate(
+    label = str_c(
+      scales::number(rho, accuracy = 0.01, decimal.mark = ","),
+      "\nn = ", n_group, " / ", n_other
+    )
+  )
+
+ggplot(role_correlations, aes(x = role, y = fct_rev(module), fill = rho)) +
+  geom_tile(colour = "white", linewidth = 1) +
+  geom_text(aes(label = label), size = 4) +
+  scale_fill_gradient2(
+    low = "#2166AC",
+    mid = "white",
+    high = "#B34231",
+    midpoint = 0,
+    limits = c(-1, 1),
+    name = "ρ Спирмена"
+  ) +
+  scale_x_discrete(position = "top") +
+  labs(
+    x = NULL,
+    y = NULL,
+    caption = "n = число оценок в указанной группе / в двух остальных группах"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(panel.grid = element_blank(), legend.position = "bottom")
+```
+
+
+```{r}
+#| label: fig-ib-block-correlations
+#| fig-cap: "Корреляции Спирмена между сведениями об ИБ и вступительными баллами"
 #| fig-width: 10
-#| fig-height: 7.5
+#| fig-height: 5
 
-category_rates <- categories |>
-  inner_join(outcomes, by = "stud_id", relationship = "many-to-many") |>
-  group_by(outcome, feature, level) |>
-  summarise(n = n(), events = sum(event == "Да"), .groups = "drop") |>
-  mutate(rate = events / n, label = paste0(events, "/", n))
+blocks <- c("Математика", "Статистика", "Программирование", "Творческое задание")
 
-ggplot(category_rates, aes(x = rate, y = level)) +
-  geom_point(colour = "#386D90", size = 2.5) +
-  geom_text(aes(label = label), nudge_x = 0.025, hjust = 0, size = 3.2) +
-  facet_grid(
-    rows = vars(feature), cols = vars(outcome),
-    scales = "free_y", space = "free_y",
-    labeller = labeller(feature = label_wrap_gen(width = 20))
+group_labels <- c(
+  alumni_yes = "Студент или\nвыпускник ИБ",
+  alumni_no = "Без этого\nстатуса",
+  events_yes = "Мероприятия ИБ:\nда",
+  events_no = "Мероприятия ИБ:\nнет"
+)
+
+ib_correlations <- eda |>
+  transmute(
+    alumni_yes = as.integer(is_ib_alumni == 1),
+    alumni_no = 1L - alumni_yes,
+    events_answer = str_to_lower(str_squish(as.character(prior_ib_events))),
+    events_yes = case_when(
+      is.na(events_answer) | events_answer == "" ~ NA_integer_,
+      events_answer %in% c(
+        "0", "false", "нет", "не принимала", "нет, не принимала",
+        "не участвовал", "не участвовала", "отрицательный ответ"
+      ) ~ 0L,
+      .default = 1L
+    ),
+    events_no = 1L - events_yes,
+    Математика = rowSums(pick(starts_with("intro_math_q"))),
+    Статистика = if_else(
+      stream_stepik == 1,
+      rowSums(pick(all_of(paste0("intro_stat_q", 1:4)))),
+      rowSums(pick(all_of(paste0("intro_stat_q", 1:6))))
+    ),
+    Программирование = rowSums(pick(starts_with("intro_rprog_q"))),
+    `Творческое задание` = intro_creative_task
+  ) |>
+  pivot_longer(all_of(blocks), names_to = "block", values_to = "score") |>
+  pivot_longer(
+    all_of(names(group_labels)),
+    names_to = "group",
+    values_to = "in_group"
+  ) |>
+  drop_na(score, in_group) |>
+  group_by(block, group) |>
+  summarise(
+    n_group = sum(in_group),
+    n = n(),
+    rho = cor(in_group, score, method = "spearman"),
+    .groups = "drop"
+  ) |>
+  mutate(
+    block = factor(block, levels = rev(blocks)),
+    group = factor(group, levels = names(group_labels)),
+    label = paste0(
+      scales::number(rho, accuracy = 0.01, decimal.mark = ","),
+      "\nn = ", n_group, "/", n
+    )
+  )
+
+ggplot(ib_correlations, aes(x = group, y = block, fill = rho)) +
+  geom_tile(colour = "white", linewidth = 1) +
+  geom_text(aes(label = label), size = 4) +
+  scale_x_discrete(position = "top", labels = group_labels) +
+  scale_fill_gradient2(
+    low = "#2166AC", mid = "white", high = "#B34231",
+    midpoint = 0, limits = c(-1, 1), name = "ρ Спирмена"
   ) +
-  scale_x_continuous(
-    limits = c(0, 1.15),
-    breaks = seq(0, 1, by = 0.25),
-    labels = scales::label_percent()
+  labs(
+    x = NULL, y = NULL,
+    caption = "n = число учащихся в категории / число полных пар"
   ) +
-  labs(x = "Доля учащихся с исходом", y = NULL) +
-  theme_minimal() +
-  theme(panel.grid.major.y = element_blank())
+  theme_minimal(base_size = 12) +
+  theme(panel.grid = element_blank(), legend.position = "bottom")
 ```
-
-## Выводы
-
-```{r}
-#| label: conclusion-values
-#| include: false
-
-stepik_low <- median(eda$intro_total_test[eda$below_median %in% TRUE], na.rm = TRUE)
-stepik_other <- median(eda$intro_total_test[eda$below_median %in% FALSE], na.rm = TRUE)
-students <- filter(eda, role_group == "Студенты")
-```
-
-
