@@ -1,0 +1,361 @@
+---
+title: "Эксплораторный анализ успеваемости и отчисления"
+subtitle: "Когорта 2024/25"
+lang: ru
+format:
+  html:
+    toc: true
+    code-fold: true
+    embed-resources: true
+execute:
+  message: false
+---
+
+
+
+```{r}
+#| label: setup
+#| include: false
+
+library(tidyverse)
+
+full_data <- read_csv(
+  file.path("data", "24-25", "full_data_24-25.csv"),
+  col_types = cols(stud_id = col_character()),
+  show_col_types = FALSE
+)
+
+module_labels <- c(
+  tv_stats_sum_roundup = "ТВ и биостатистика",
+  regression_sum = "Регрессия",
+  evidence_medicine_sum_roundup = "Доказательная медицина",
+  data_viz_roundup = "Визуализация",
+  data_management_sum_roundup = "Управление данными"
+)
+
+exam_labels <- c(
+  intro_total_test = "Stepik",
+  intro_creative_task = "Творческое задание"
+)
+
+category_labels <- c(
+  city_group = "Город",
+  role_group = "Род деятельности",
+  ib_alumni = "Студент или выпускник ИБ",
+  ib_events = "Ответ о мероприятиях ИБ"
+)
+
+no_ib_events <- c(
+  "нет", "не принимала", "нет, не принимала",
+  "не участвовал", "не участвовала", "false", "0"
+)
+
+student_pattern <- regex(
+  "аспирант|phd student|студент|\\bкурса?\\b|семестр|магистратур|^магистр/2025$",
+  ignore_case = TRUE
+)
+academic_pattern <- regex(
+  "исследователь|научный сотрудник|доцент|лектор|преподаватель|с\\.н\\.с\\.|^академия$",
+  ignore_case = TRUE
+)
+industry_pattern <- regex(
+  "руководитель|bioinformatician|\\bбиоинформатик\\b|biostatistician|монитор клинических|data analyst|медицинский писатель|^индустрия$",
+  ignore_case = TRUE
+)
+
+eda <- full_data |>
+  mutate(
+    mean_score = rowMeans(pick(all_of(names(module_labels)))),
+    expelled = is_expelled == 1,
+    city_group = case_when(
+      is.na(location) | str_squish(location) == "" ~ "Не указано",
+      str_detect(location, regex("москва", ignore_case = TRUE)) ~ "Москва",
+      str_detect(location, regex("санкт", ignore_case = TRUE)) ~ "Санкт-Петербург",
+      .default = "Другие города"
+    ),
+    role_group = case_when(
+      str_detect(role_status, student_pattern) ~ "Студенты",
+      str_detect(role_status, academic_pattern) ~ "Академия",
+      str_detect(role_status, industry_pattern) ~ "Индустрия",
+      .default = "Не определено"
+    ),
+    ib_alumni = case_when(
+      is_ib_alumni == 1 ~ "Да",
+      is_ib_alumni == 0 ~ "Нет",
+      .default = "Не указано"
+    ),
+    ib_answer = str_to_lower(str_squish(as.character(prior_ib_events))),
+    ib_events = case_when(
+      is.na(ib_answer) | ib_answer == "" ~ "Не указано",
+      ib_answer %in% no_ib_events ~ "Отрицательный ответ",
+      .default = "Ответ с деталями"
+    )
+  )
+
+median_score <- median(eda$mean_score, na.rm = TRUE)
+eda <- eda |>
+  mutate(below_median = mean_score < median_score)
+
+outcomes <- eda |>
+  select(stud_id, expelled, below_median) |>
+  pivot_longer(
+    cols = c(expelled, below_median),
+    names_to = "outcome", values_to = "event",
+    values_drop_na = TRUE
+  ) |>
+  mutate(
+    outcome = factor(
+      outcome,
+      levels = c("expelled", "below_median"),
+      labels = c("Отметка об отчислении", "Средний балл ниже медианы")
+    ),
+    event = factor(event, levels = c(FALSE, TRUE), labels = c("Нет", "Да"))
+  )
+
+exam_scores <- eda |>
+  select(stud_id, all_of(names(exam_labels))) |>
+  pivot_longer(
+    cols = all_of(names(exam_labels)),
+    names_to = "exam", values_to = "exam_score",
+    values_drop_na = TRUE
+  ) |>
+  mutate(exam = factor(exam, levels = names(exam_labels), labels = unname(exam_labels)))
+
+module_scores <- eda |>
+  select(stud_id, all_of(names(module_labels))) |>
+  pivot_longer(
+    cols = all_of(names(module_labels)),
+    names_to = "module", values_to = "module_score"
+  ) |>
+  mutate(module = factor(module, levels = names(module_labels), labels = unname(module_labels)))
+
+categories <- eda |>
+  select(stud_id, all_of(names(category_labels))) |>
+  pivot_longer(
+    cols = all_of(names(category_labels)),
+    names_to = "feature", values_to = "level"
+  ) |>
+  mutate(feature = factor(feature, levels = names(category_labels), labels = unname(category_labels)))
+```
+
+## Состав когорты
+
+
+
+```{r}
+#| label: tbl-cohort-categories
+#| tbl-cap: "Характеристики учащихся на момент поступления"
+
+categories |>
+  count(feature, level, name = "n") |>
+  group_by(feature) |>
+  mutate(percent = 100 * n / sum(n)) |>
+  ungroup() |>
+  arrange(feature, desc(n), level) |>
+  knitr::kable(
+    col.names = c("Характеристика", "Категория", "n", "%"),
+    digits = 1
+  )
+```
+
+## Вступительные испытания и успеваемость
+
+На графиках каждая точка соответствует одному учащемуся. Ящики показывают медиану и межквартильный размах.
+
+```{r}
+#| label: fig-entry-scores
+#| fig-cap: "Распределение баллов вступительных испытаний"
+#| fig-width: 9
+#| fig-height: 3.5
+
+ggplot(exam_scores, aes(x = exam_score, y = 1)) +
+  geom_boxplot(orientation = "y", width = 0.22, outlier.shape = NA) +
+  geom_point(
+    position = position_jitter(width = 0, height = 0.08, seed = 42),
+    colour = "#386D90", alpha = 0.75
+  ) +
+  facet_wrap(vars(exam), scales = "free_x") +
+  scale_y_continuous(breaks = NULL, limits = c(0.82, 1.18)) +
+  labs(x = "Вступительный балл", y = NULL) +
+  theme_minimal()
+```
+
+```{r}
+#| label: tbl-module-scores
+#| tbl-cap: "Заполненность и распределение итоговых баллов по модулям"
+
+module_scores |>
+  group_by(module) |>
+  summarise(
+    available = sum(!is.na(module_score)),
+    missing = sum(is.na(module_score)),
+    median = median(module_score, na.rm = TRUE),
+    q1 = quantile(module_score, 0.25, na.rm = TRUE),
+    q3 = quantile(module_score, 0.75, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  knitr::kable(
+    col.names = c("Модуль", "Есть балл", "Пропуски", "Медиана", "Q1", "Q3"),
+    digits = 2
+  )
+```
+
+```{r}
+#| label: fig-module-distributions
+#| fig-cap: "Распределение итоговых числовых баллов по модулям"
+#| fig-width: 9
+#| fig-height: 4.5
+
+module_scores |>
+  drop_na(module_score) |>
+  ggplot(aes(x = module_score, y = fct_rev(module))) +
+  geom_boxplot(orientation = "y", width = 0.32, outlier.shape = NA) +
+  geom_point(
+    position = position_jitter(width = 0, height = 0.12, seed = 42),
+    colour = "#386D90", alpha = 0.75
+  ) +
+  labs(x = "Итоговый балл модуля", y = NULL) +
+  theme_minimal()
+```
+
+### Вступительные баллы и результаты модулей
+
+```{r}
+#| label: fig-entrance-section-heatmap
+#| fig-cap: "Связь баллов по разделам вступительного испытания с итогами модулей"
+#| fig-width: 10
+#| fig-height: 5
+
+entrance_scores_by_section <- full_data |>
+  transmute(
+    stud_id,
+    Математика = rowSums(pick(starts_with("intro_math_q"))),
+    Статистика = if_else(
+      stream_stepik == 1,
+      rowSums(pick(all_of(paste0("intro_stat_q", 1:4)))),
+      rowSums(pick(all_of(paste0("intro_stat_q", 1:6))))
+    ),
+    Программирование = rowSums(pick(starts_with("intro_rprog_q"))),
+    `Творческое задание` = intro_creative_task
+  )
+
+entrance_section_heatmap <- entrance_scores_by_section |>
+  pivot_longer(
+    cols = -stud_id,
+    names_to = "section",
+    values_to = "entrance_score"
+  ) |>
+  mutate(
+    section = factor(section, levels = names(entrance_scores_by_section)[-1])
+  ) |>
+  inner_join(module_scores, by = "stud_id", relationship = "many-to-many") |>
+  drop_na(entrance_score, module_score) |>
+  group_by(module, section) |>
+  summarise(
+    n = n(),
+    rho = cor(entrance_score, module_score, method = "spearman"),
+    .groups = "drop"
+  )
+
+ggplot(entrance_section_heatmap, aes(x = section, y = fct_rev(module), fill = rho)) +
+  geom_tile(colour = "white", linewidth = 0.8) +
+  geom_text(aes(label = sprintf("%.2f\nn=%d", rho, n)), size = 4) +
+  scale_fill_gradient2(
+    low = "#2166AC", mid = "white", high = "#B2182B",
+    midpoint = 0, limits = c(-1, 1), name = "ρ Спирмена"
+  ) +
+  labs(x = NULL, y = NULL) +
+  theme_minimal(base_size = 11) +
+  theme(panel.grid = element_blank())
+```
+
+## Признаки, связанные с исходами
+
+
+```{r}
+#| label: tbl-outcomes
+#| tbl-cap: "Число учащихся с каждым исходом"
+
+outcomes |>
+  group_by(outcome) |>
+  summarise(
+    total = n(),
+    events = sum(event == "Да"),
+    percent = 100 * events / total,
+    .groups = "drop"
+  ) |>
+  knitr::kable(
+    col.names = c("Исход", "Есть данные", "С исходом", "%"),
+    digits = 1
+  )
+```
+
+### Вступительные баллы по исходам
+
+```{r}
+#| label: fig-entrance-outcomes
+#| fig-cap: "Вступительные баллы по наличию исхода"
+#| fig-width: 9
+#| fig-height: 5.5
+
+exam_scores |>
+  inner_join(outcomes, by = "stud_id", relationship = "many-to-many") |>
+  ggplot(aes(x = event, y = exam_score, colour = event)) +
+  geom_boxplot(width = 0.28, outlier.shape = NA) +
+  geom_point(
+    position = position_jitter(width = 0.12, height = 0, seed = 42),
+    alpha = 0.8
+  ) +
+  facet_grid(rows = vars(exam), cols = vars(outcome), scales = "free_y") +
+  scale_colour_manual(values = c("Нет" = "#386D90", "Да" = "#BD513C")) +
+  labs(x = "Наличие исхода", y = "Вступительный балл") +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+### Доли исходов по категориям
+
+Подпись рядом с точкой показывает число учащихся с исходом и общее число учащихся с доступным исходом в категории.
+
+```{r}
+#| label: fig-category-outcomes
+#| fig-cap: "Доли исходов по характеристикам при поступлении"
+#| fig-width: 10
+#| fig-height: 7.5
+
+category_rates <- categories |>
+  inner_join(outcomes, by = "stud_id", relationship = "many-to-many") |>
+  group_by(outcome, feature, level) |>
+  summarise(n = n(), events = sum(event == "Да"), .groups = "drop") |>
+  mutate(rate = events / n, label = paste0(events, "/", n))
+
+ggplot(category_rates, aes(x = rate, y = level)) +
+  geom_point(colour = "#386D90", size = 2.5) +
+  geom_text(aes(label = label), nudge_x = 0.025, hjust = 0, size = 3.2) +
+  facet_grid(
+    rows = vars(feature), cols = vars(outcome),
+    scales = "free_y", space = "free_y",
+    labeller = labeller(feature = label_wrap_gen(width = 20))
+  ) +
+  scale_x_continuous(
+    limits = c(0, 1.15),
+    breaks = seq(0, 1, by = 0.25),
+    labels = scales::label_percent()
+  ) +
+  labs(x = "Доля учащихся с исходом", y = NULL) +
+  theme_minimal() +
+  theme(panel.grid.major.y = element_blank())
+```
+
+## Выводы
+
+```{r}
+#| label: conclusion-values
+#| include: false
+
+stepik_low <- median(eda$intro_total_test[eda$below_median %in% TRUE], na.rm = TRUE)
+stepik_other <- median(eda$intro_total_test[eda$below_median %in% FALSE], na.rm = TRUE)
+students <- filter(eda, role_group == "Студенты")
+```
+
+
