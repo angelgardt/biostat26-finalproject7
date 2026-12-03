@@ -1,0 +1,906 @@
+---
+title: "Минимальный EDA оценок и отчислений: 2021-2022 и 2022-2023"
+format:
+  html:
+    embed-resources: true
+    toc: true
+    toc-title: "Оглавление"
+execute:
+  cache: false
+  echo: false
+  warning: true
+---
+
+
+```{r}
+#| warning: false
+
+library(corrplot)
+library(ggplot2)
+library(ggcorrplot)
+library(patchwork)
+library(psych)
+library(reshape2)
+library(tidyverse)
+
+```
+
+```{r read-data}
+data_21_gen <- read.csv("out/data_21_gen.csv")
+data_21_in <- read.csv("out/data_21_in.csv")
+data_21_out <- read.csv("out/data_21_out.csv")
+
+data_22_gen <- read.csv("out/data_22_gen.csv")
+data_22_in <- read.csv("out/data_22_in.csv")
+data_22_out <- read.csv("out/data_22_out.csv")
+
+set.seed(123321)
+```
+
+```{r}
+sum_in <- function(data_in) {
+  data_in |>
+    rowwise() |>
+    mutate(
+      math = sum(c_across(starts_with("math")), na.rm = TRUE),
+      stats = sum(c_across(starts_with("stats")), na.rm = TRUE),
+      prog = sum(c_across(starts_with("prog")), na.rm = TRUE),
+    ) |>
+    ungroup() |>
+
+    select(id, math, stats, prog, creative_assign) |>
+    pivot_longer(cols = -c(id), names_to = "task", values_to = "score")
+}
+
+
+summed_in <- list(
+  "21" = sum_in(data_21_in),
+  "22" = sum_in(data_22_in)
+)
+```
+
+```{r}
+data_21_out_tmp <- data_21_out |>
+  mutate(
+    score_pct = score / score_max * 100
+  )
+
+data_22_out_tmp <- data_22_out |>
+  mutate(
+    num = if_else(type == "Групповое ТЗ", 2, num),
+    score_pct = score / score_max * 100,
+    score_pct = if_else(score_pct == 200, 110, score_pct), # ebm1 у двух чел. 200/100
+    course_num = str_c(course, num)
+  )
+
+```
+
+```{r}
+get_background <- function(data_gen) {
+  data_gen |>
+    select(id, work) |>
+    separate_rows(work, sep = "\\s*,\\s*") |>
+    mutate(
+      work = str_trim(work)
+    ) |>
+
+    group_by(id) |>
+    filter(
+      if (any(work == "Сотрудник научно-исследовательской организации")) {
+        # приоритет 1: научный сотрудник — оставляем только его
+        work == "Сотрудник научно-исследовательской организации"
+      } else if (any(work %in% c("Аспирант", "Студент"))) {
+        # приоритет 2: аспирант/студент — оставляем только их
+        work %in% c("Аспирант", "Студент")
+      } else if (
+        any(work %in% c("Сотрудник госучреждения", "Интерн/ординатор"))
+      ) {
+        # приоритет 3: госучреждение / интерн — оставляем оба
+        work %in% c("Сотрудник госучреждения", "Интерн/ординатор")
+      } else {
+        TRUE
+      }
+    ) |>
+
+    ungroup() |>
+
+    mutate(
+      background_group = case_when(
+        work %in%
+          c(
+            "фрилансер",
+            "Сотрудник научно-исследовательской организации"
+          ) ~ "Наука",
+        work == "Сотрудник коммерческой фирмы" ~ "Коммерция",
+        work %in%
+          c("Сотрудник госучреждения", "Интерн/ординатор") ~ "Госучреждение",
+        work %in% c("Студент", "Аспирант") ~ "Учащийся",
+        .default = NA
+      )
+    ) |>
+    distinct(id, .keep_all = TRUE) |> # ОПАСНО! Но с интерном надо разобраться
+    select(id, background_group)
+}
+```
+
+```{r}
+#| output: false
+data_21_bckgr <- get_background(data_21_gen)
+data_22_bckgr <- get_background(data_22_gen)
+
+nrow(data_21_bckgr) == length(unique(data_21_bckgr$id))
+nrow(data_22_bckgr) == length(unique(data_22_bckgr$id))
+
+```
+
+```{r}
+#| output: false
+
+data_21_gen_w_bckgr <- data_21_gen |>
+  left_join(data_21_bckgr, by = c("id"))
+
+data_22_gen_w_bckgr <- data_22_gen |>
+  left_join(data_22_bckgr, by = c("id"))
+
+print("2021-2022")
+data_21_gen_w_bckgr |> count(by = background_group)
+print("2022-2023")
+data_22_gen_w_bckgr |> count(by = background_group)
+```
+
+
+## Входные оценки vs. Успеваемость
+
+Рассмотрим, как зависит успеваемость от входного тестирования: теста и творческого задания.
+
+```{r}
+data_in21 <- summed_in[["21"]] |>
+      pivot_wider(id_cols = "id", names_from = "task", values_from = score)
+data_out21 <- data_21_out_tmp |>
+      pivot_wider(
+            id_cols = "id",
+            names_from = "course",
+            values_from = score_pct
+      )
+
+data_all21 <- inner_join(data_in21, data_out21, by = "id") |> drop_na()
+
+in_cols21 <- setdiff(names(data_in21), "id")
+out_cols21 <- setdiff(names(data_out21), "id")
+```
+
+```{r}
+data_in22 <- summed_in[["22"]] |>
+      pivot_wider(id_cols = "id", names_from = "task", values_from = score)
+data_out22 <- data_22_out_tmp |>
+      pivot_wider(
+            id_cols = "id",
+            names_from = "course_num",
+            values_from = score_pct
+      )
+
+data_all22 <- inner_join(data_in22, data_out22, by = "id") |> drop_na()
+
+in_cols22 <- setdiff(names(data_in22), "id")
+out_cols22 <- setdiff(names(data_out22), "id")
+```
+
+### Корреляции 
+```{r}
+# Убрать зачеты
+del_constant <- function(df) {
+  const <- sapply(df, function(x) {
+    s <- sd(x, na.rm = TRUE)
+    is.na(s) || s == 0
+  })
+  to_exc <- names(const)[const == T]
+  cat("Исключены:", to_exc)
+  df |> select(-all_of(to_exc))
+}
+
+# Распространить p-значения с поправками на нижний треугольник матрицы (для однозначности)
+get_adj_p_matrix <- function(corr_test_obj) {
+  p_raw <- corr_test_obj$p
+
+  p_adj <- matrix(NA, nrow(p_raw), ncol(p_raw), dimnames = dimnames(p_raw))
+  p_adj[upper.tri(p_raw)] <- p_raw[upper.tri(p_raw)]
+  p_adj[lower.tri(p_adj)] <- t(p_adj)[lower.tri(p_adj)]
+
+  diag(p_adj) <- 1
+  return(p_adj)
+}
+
+draw_corrplot <- function(
+  corr_mat,
+  p_bh,
+  title,
+  xlab = "",
+  ylab = "",
+  lab_size = 10,
+  type = "full",
+  shw_leg = "none"
+) {
+  ggcorrplot(
+    corr_mat,
+    type = type,
+    lab = TRUE,
+    lab_size = lab_size,
+    p.mat = p_bh,
+    insig = "stars", # звёздочки для значимых
+    sig.level = 0.05, # на звёзды не влияет (пороги фиксированы)
+    colors = c("steelblue", "white", "firebrick"),
+    title = title
+  ) +
+    labs(x = xlab, y = ylab) +
+    theme_minimal(base_size = 11) +
+    theme(
+      plot.title = element_text(hjust = 0.5),
+      legend.position = shw_leg,
+      axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1)
+    )
+}
+```
+
+```{r}
+corrs_to_plot <- function(data_in_for_corr, data_out_for_corr) {
+  res_in <- corr.test(data_in_for_corr, method = "pearson", adjust = "BH")
+  res_out <- corr.test(data_out_for_corr, method = "pearson", adjust = "BH")
+
+  cor_in <- res_in$r
+  cor_out <- res_out$r
+
+  p_in_bh <- get_adj_p_matrix(res_in)
+  p_out_bh <- get_adj_p_matrix(res_out)
+
+  res_cross <- corr.test(
+    data_out_for_corr,
+    data_in_for_corr,
+    method = "pearson",
+    adjust = "BH"
+  )
+
+  cross_cor <- res_cross$r
+  p_cross_bh <- res_cross$p
+
+  list(
+    cor_in = cor_in,
+    cor_out = cor_out,
+    cross_cor = cross_cor,
+    p_in_bh = p_in_bh,
+    p_out_bh = p_out_bh,
+    p_cross_bh = p_cross_bh
+  )
+}
+```
+
+- 2021-2022
+```{r}
+data_in21_for_corr <- data_all21 |> select(all_of(in_cols21)) |> del_constant()
+data_out21_for_corr <- data_all21 |>
+  select(all_of(out_cols21)) |>
+  del_constant()
+```
+
+```{r}
+corrs21 <- corrs_to_plot(data_in21_for_corr, data_out21_for_corr)
+
+p1_21 <- draw_corrplot(
+  corrs21$cor_in,
+  corrs21$p_in_bh,
+  "Входные испытания",
+  lab_size = 4,
+  type = "upper"
+)
+p2_21 <- draw_corrplot(
+  corrs21$cor_out,
+  corrs21$p_out_bh,
+  "Итоговый балл (искл. med_data, viz)",
+  lab_size = 4,
+  type = "upper"
+)
+p3_21 <- draw_corrplot(
+  corrs21$cross_cor,
+  corrs21$p_cross_bh,
+  "",
+  lab_size = 6,
+  shw_leg = "top"
+)
+
+```
+
+- 2022-2023
+```{r}
+data_in22_for_corr <- data_all22 |> select(all_of(in_cols22)) |> del_constant()
+data_out22_for_corr <- data_all22 |>
+  select(all_of(out_cols22)) |>
+  del_constant()
+```
+
+```{r}
+corrs22 <- corrs_to_plot(data_in22_for_corr, data_out22_for_corr)
+
+p1_22 <- draw_corrplot(
+  corrs22$cor_in,
+  corrs22$p_in_bh,
+  "Входные испытания",
+  lab_size = 4,
+  type = "upper"
+)
+p2_22 <- draw_corrplot(
+  corrs22$cor_out,
+  corrs22$p_out_bh,
+  "ДЗ (искл. ebm2 viz1 viz2)",
+  lab_size = 3,
+  type = "upper"
+)
+p3_22 <- draw_corrplot(
+  corrs22$cross_cor,
+  corrs22$p_cross_bh,
+  "",
+  lab_size = 6,
+  shw_leg = "top"
+)
+
+```
+
+
+#### Корреляции (p-adj='BH') входных тестов, итогового балла (2021-22), ДЗ (2022-23)
+
+\* p<= 0.05, \*\* p<= 0.01, \*\*\* p <= 0.001
+
+```{r}
+(p1_21 | p2_21) +
+  plot_annotation(
+    title = "2021"
+  )
+
+(p1_22 | p2_22) +
+  plot_annotation(
+    title = "2022"
+  )
+```
+
+#### Корреляции (p-adj='BH') входных тестов c итоговыми баллами (2021-22) или ДЗ (2022-23)
+
+\* p<= 0.05, \*\* p<= 0.01, \*\*\* p <= 0.001
+
+```{r}
+#| fig-width: 8
+
+p3_21 +
+  plot_annotation(
+    title = "2021"
+  )
+
+
+p3_22 +
+  plot_annotation(
+    title = "2022"
+  )
+```
+
+
+### Линрег: (суммарная успеваемость) ~ (сумма за тест) + (творческое)
+```{r}
+in21_with_testsum <- data_in21 |>
+  mutate(
+    test_sum = rowSums(across(-c(id, creative_assign)), na.rm = TRUE)
+  )
+
+in22_with_testsum <- data_in22 |>
+  mutate(
+    test_sum = rowSums(across(-c(id, creative_assign)), na.rm = TRUE)
+  )
+```
+
+```{r}
+out21_total <- data_21_out_tmp |>
+  summarise(
+    sum_score_pct = sum(score_pct, na.rm = TRUE),
+    sum_score = sum(score, na.rm = TRUE),
+    .by = id
+  )
+
+out22_total <- data_22_out_tmp |>
+  summarise(
+    sum_score_pct = sum(score_pct, na.rm = TRUE),
+    sum_score = sum(score, na.rm = TRUE),
+    .by = id
+  )
+
+```
+
+```{r}
+in_out21_genstats <- in21_with_testsum |>
+  left_join(
+    out21_total,
+    by = c("id")
+  ) |>
+  filter(sum_score != 0)
+
+in_out22_genstats <- in22_with_testsum |>
+  left_join(
+    out22_total,
+    by = c("id")
+  ) |>
+  filter(sum_score != 0)
+```
+
+`NB: Выкинуты отчисленные! Их нулевой итоговый балл в 2022-23 годах слишком влиятельный.`
+
+
+#### 2021-2022
+```{r}
+summary(lm(sum_score ~ test_sum + creative_assign, in_out21_genstats))
+```
+
+#### 2022-2023
+```{r}
+summary(lm(sum_score ~ test_sum + creative_assign, in_out22_genstats))
+```
+
+### Клин. исследование 
+Деление сомнительное, но:
+
+- Потенциально НЕ успешен в ТЗ: Госучреждение, Учащийся
+- Потенциально успешен в ТЗ: Коммерция и Наука
+
+```{r}
+data_21_gen_w_clin <- data_21_gen_w_bckgr |>
+  right_join(
+    in_out21_genstats |> select(id, creative_assign, test_sum),
+    by = c("id")
+  ) |>
+  mutate(
+    creative_good = if_else(
+      background_group %in% c("Коммерция", "Наука"),
+      T,
+      F
+    )
+  ) |>
+  select(id, background_group, creative_good, creative_assign, test_sum)
+
+data_22_gen_w_clin <- data_22_gen_w_bckgr |>
+  right_join(
+    in_out22_genstats |> select(id, creative_assign, test_sum),
+    by = c("id")
+  ) |>
+  mutate(
+    creative_good = if_else(
+      background_group %in% c("Коммерция", "Наука"),
+      T,
+      F
+    )
+  ) |>
+  select(id, background_group, creative_good, creative_assign, test_sum)
+```
+
+```{r}
+data_21_gen_w_clin <- data_21_gen_w_clin %>%
+  mutate(
+    creative_good = factor(creative_good),
+    background_group = factor(background_group)
+  )
+
+data_22_gen_w_clin <- data_22_gen_w_clin %>%
+  mutate(
+    creative_good = factor(creative_good),
+    background_group = factor(background_group)
+  )
+
+
+p1_21 <- ggplot(
+  data_21_gen_w_clin,
+  aes(x = creative_good, y = creative_assign)
+) +
+  geom_violin(
+    fill = NA,
+    scale = "count"
+  ) +
+  geom_jitter(
+    aes(color = background_group),
+    width = 0.3,
+    height = 0,
+    size = 5,
+    alpha = 0.5
+  ) +
+  scale_y_continuous(breaks = 0:5, limits = c(-0.5, 5.5)) +
+  labs(
+    x = "Потенциально успешен в ТЗ",
+    y = "баллы за ТЗ",
+    color = "работа",
+    title = "2021-22"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "none")
+
+p2_21 <- ggplot(data_21_gen_w_clin, aes(x = creative_good, y = test_sum)) +
+  geom_violin(
+    fill = NA,
+    scale = "count"
+  ) +
+  geom_jitter(
+    aes(color = background_group),
+    width = 0.3,
+    height = 0,
+    size = 5,
+    alpha = 0.5
+  ) +
+  # scale_y_continuous(breaks = 0:5, limits = c(-0.5, 5.5)) +
+  labs(x = "Потенциально успешен в ТЗ", y = "баллы за тест", color = "работа") +
+  theme_minimal(base_size = 11)
+
+p1_22 <- ggplot(
+  data_22_gen_w_clin,
+  aes(x = creative_good, y = creative_assign)
+) +
+  geom_violin(
+    fill = NA,
+    scale = "count"
+  ) +
+  geom_jitter(
+    aes(color = background_group),
+    width = 0.3,
+    height = 0,
+    size = 5,
+    alpha = 0.5
+  ) +
+  scale_y_continuous(breaks = 0:10, limits = c(-0.5, 10.5)) +
+  labs(
+    x = "Потенциально успешен в ТЗ",
+    y = "баллы за ТЗ",
+    color = "работа",
+    title = "2022-23"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "none")
+
+p2_22 <- ggplot(data_22_gen_w_clin, aes(x = creative_good, y = test_sum)) +
+  geom_violin(
+    fill = NA,
+    scale = "count"
+  ) +
+  geom_jitter(
+    aes(color = background_group),
+    width = 0.3,
+    height = 0,
+    size = 5,
+    alpha = 0.5
+  ) +
+  # scale_y_continuous(breaks = 0:5, limits = c(-0.5, 5.5)) +
+  labs(x = "Потенциально успешен в ТЗ", y = "баллы за тест", color = "работа") +
+  theme_minimal(base_size = 11)
+
+
+(p1_21 | p2_21)
+
+(p1_22 | p2_22)
+```
+
+---
+
+### Диаграммы рассеяния для успеваемости (цвет - входной тест и/или ТЗ)
+
+```{r}
+total_in <- function(summed_in_df) {
+  summed_in_df |>
+    pivot_wider(id_cols = "id", names_from = "task", values_from = "score") |>
+    rowwise() |>
+    mutate(
+      test = sum(c_across(-c(id, creative_assign)), na.rm = TRUE),
+      creative = creative_assign,
+      total = sum(c_across(c(test, creative)), na.rm = TRUE),
+    ) |>
+    ungroup() |>
+    select(id, test, creative, total)
+}
+total_in_dfs <- list(
+  "21" = total_in(summed_in[["21"]]),
+  "22" = total_in(summed_in[["22"]])
+)
+```
+
+```{r}
+draw_scores_in_out <- function(
+  scores_in,
+  scores_out,
+  task_col,
+  score_col,
+  in_score,
+  tasks_name,
+  scores_name,
+  in_score_name,
+  year
+) {
+  scores_out |>
+    left_join(scores_in, by = c("id")) |>
+
+    ggplot(aes(
+      x = {{ task_col }},
+      y = {{ score_col }},
+      color = {{ in_score }}
+    )) +
+    geom_jitter(width = 0.15, height = 0, size = 3, alpha = 0.7) +
+    scale_colour_viridis_b() +
+    labs(
+      y = scores_name,
+      x = tasks_name,
+      color = in_score_name,
+      title = year
+    ) +
+    theme_light(base_size = 16)
+}
+```
+
+#### Входной тест (без ТЗ)
+
+```{r}
+#| fig-height: 4
+#| fig-width: 12
+draw_scores_in_out(
+  total_in_dfs[["21"]],
+  data_21_out_tmp,
+  course,
+  score_pct,
+  test,
+  "Дисциплина",
+  "% от макс.балла",
+  "Входной тест (без ТЗ)",
+  "2021"
+)
+draw_scores_in_out(
+  total_in_dfs[["22"]],
+  data_22_out_tmp,
+  course,
+  score_pct,
+  test,
+  "Дисциплина",
+  "% от макс.балла",
+  "Входной тест (без ТЗ)",
+  "2022"
+)
+
+```
+
+#### Входное ТЗ
+
+```{r}
+#| fig-height: 4
+#| fig-width: 12
+
+draw_scores_in_out(
+  total_in_dfs[["21"]],
+  data_21_out_tmp,
+  course,
+  score_pct,
+  creative,
+  "Дисциплина",
+  "% от макс.балла",
+  "Входное ТЗ",
+  "2021"
+)
+
+draw_scores_in_out(
+  total_in_dfs[["22"]],
+  data_22_out_tmp,
+  course,
+  score_pct,
+  creative,
+  "Дисциплина",
+  "% от макс.балла",
+  "Входное ТЗ",
+  "2022"
+)
+
+```
+
+#### Входной балл (тест+ТЗ)
+
+```{r}
+#| fig-height: 4
+#| fig-width: 12
+draw_scores_in_out(
+  total_in_dfs[["21"]],
+  data_21_out_tmp,
+  course,
+  score_pct,
+  total,
+  "Дисциплина",
+  "% от макс.балла",
+  "Входной балл (тест+ТЗ)",
+  "2021"
+)
+
+
+draw_scores_in_out(
+  total_in_dfs[["22"]],
+  data_22_out_tmp,
+  course,
+  score_pct,
+  total,
+  "Дисциплина",
+  "% от макс.балла",
+  "Входной балл (тест+ТЗ)",
+  "2022"
+)
+```
+
+
+## Баллы конкретных студентов
+
+```{r}
+#| fig-height: 4
+#| fig-width: 12
+data_21_out_tmp |>
+  filter(id %in% sample(unique(id), 10)) |>
+  ggplot(aes(x = factor(course), y = score_pct, color = id, group = id)) +
+  geom_line(position = position_dodge(width = 0.15), linewidth = 0.5) +
+  geom_point(position = position_dodge(width = 0.15), size = 1) +
+  labs(x = "Дисциплины", y = "% от макс. балла", title = "2021") +
+  theme_light(base_size = 16)
+```
+
+```{r}
+#| fig-height: 8
+#| fig-width: 12
+#| warning: false
+
+data_21_out_tmp |>
+  ggplot(aes(x = factor(course), y = score_pct, group = id)) +
+  geom_line(position = position_dodge(width = 0.15), linewidth = 0.5) +
+  geom_point(position = position_dodge(width = 0.15), size = 1) +
+  scale_y_continuous(limits = c(0, 112)) +
+  facet_wrap(~id, ncol = 4) +
+  labs(x = "Дисциплины", y = "% от макс. балла", title = "2021") +
+  theme_light(base_size = 16) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+
+```{r}
+#| fig-height: 4
+#| fig-width: 12
+data_22_out_tmp |>
+  filter(id %in% sample(unique(id), 10)) |>
+  ggplot(aes(x = factor(course_num), y = score_pct, color = id, group = id)) +
+  geom_line(position = position_dodge(width = 0.15), linewidth = 0.5) +
+  geom_point(position = position_dodge(width = 0.15), size = 1) +
+  labs(x = "Дисциплины", y = "% от макс. балла", title = "2022") +
+  theme_light(base_size = 16)
+```
+
+```{r}
+#| fig-height: 8
+#| fig-width: 12
+#| warning: false
+
+data_22_out_tmp |>
+  ggplot(aes(x = factor(course_num), y = score_pct, group = id)) +
+  geom_line(position = position_dodge(width = 0.15), linewidth = 0.5) +
+  geom_point(position = position_dodge(width = 0.15), size = 1) +
+  scale_y_continuous(limits = c(0, 112)) +
+  facet_wrap(~id, ncol = 4) +
+  labs(x = "Дисциплины", y = "% от макс. балла", title = "2022") +
+  theme_light(base_size = 16) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+## Отчисление
+
+Отчисленные - это явно неуспевающие на курсе, поэтому начнем анализ с них.
+
+```{r}
+get_expelled_ids <- function(data_gen) {
+  expelled_ids <- data_gen |>
+    filter(expelled == 1) |>
+    pull(id)
+
+  expelled_ids
+}
+
+expelled <- list(
+  "21" = get_expelled_ids(data_21_gen),
+  "22" = get_expelled_ids(data_22_gen)
+)
+```
+```{r}
+filter_expelled <- function(data, exp_ids) {
+  expelled_data <- data |>
+    filter(id %in% exp_ids)
+  return(expelled_data)
+}
+```
+
+### Входное тестирование
+
+```{r}
+#| fig-height: 4
+#| fig-width: 12
+
+draw_scores <- function(
+  data_gen,
+  scores_df,
+  task_col,
+  score_col,
+  tasks_name,
+  scores_name,
+  year
+) {
+  is_expelled <- data_gen |>
+    mutate(expelled = factor(expelled)) |>
+    select(c(id, expelled))
+
+  scores_df |>
+    left_join(is_expelled, by = c("id")) |>
+    ggplot(aes(x = {{ task_col }}, y = {{ score_col }}, color = expelled)) +
+    geom_jitter(width = 0.15, height = 0, size = 5, alpha = 0.5) +
+    scale_color_manual(values = c('grey40', 'firebrick')) +
+    labs(y = scores_name, x = tasks_name, color = "Отчислен", title = year) +
+    theme_light(base_size = 16)
+}
+
+draw_scores(
+  data_21_gen,
+  summed_in[["21"]],
+  task,
+  score,
+  "Тип заданий",
+  "Суммарный балл",
+  "2021"
+)
+draw_scores(
+  data_22_gen,
+  summed_in[["22"]],
+  task,
+  score,
+  "Тип заданий",
+  "Суммарный балл",
+  "2022"
+)
+```
+
+
+### Успеваемость
+
+```{r}
+#| fig-height: 4
+#| fig-width: 12
+
+draw_scores(
+  data_21_gen,
+  data_21_out_tmp,
+  course,
+  score_pct,
+  "Дисциплина",
+  "% от макс.балла",
+  "2021"
+)
+draw_scores(
+  data_22_gen,
+  data_22_out_tmp,
+  course_num,
+  score_pct,
+  "Дисциплина",
+  "% от макс.балла",
+  "2022"
+)
+```
+
+1. В 2021 г. у одного из отчисленных нет баллов.
+1. Да, в 2022г. вправду 200 баллов из 100 у двух человек. Далее заменено на 110 для читаемости графиков.
+1. Баллов отчисленных в 2022 нет.
+
+```{r}
+#| fig-height: 4
+#| fig-width: 12
+draw_scores(
+  data_22_gen,
+  data_22_out_tmp,
+  course_num,
+  score_pct,
+  "Дисциплина",
+  "% от макс.балла",
+  "2022"
+)
+
+```
