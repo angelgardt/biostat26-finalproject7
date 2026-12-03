@@ -18,6 +18,7 @@ website:
         - spec.qmd
         - preproc_25-26.qmd
         - eda_25-26.qmd
+        - eda_template.qmd
 
 format:
   html:
