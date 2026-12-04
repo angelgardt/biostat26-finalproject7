@@ -1,0 +1,251 @@
+---
+title: "Объединение данных между годами"
+format:
+  html:
+    embed-resources: true
+    toc: true
+    toc-title: "Оглавление"
+execute:
+  cache: false
+  echo: false
+  warning: true
+---
+
+```{r}
+#| warning: false
+library(readxl)
+library(openxlsx)
+library(tidyverse)
+library(ggplot2)
+```
+
+# 1. Общая информация
+
+
+
+# 2. Оценки входного тестирования
+
+## Извлечение данных
+
+```{r entry-test-names}
+entry_test_names <- c(
+  "id" = "ID учащегося",
+  # "creative" = "Клиническое исследование Q2",
+
+  "math_1" = "Задачи по математике Q1",
+  "math_2" = "Задачи по математике Q2",
+  "math_3" = "Задачи по математике Q3",
+  "math_4" = "Задачи по математике Q4",
+  "math_5" = "Задачи по математике Q5",
+  "math_6" = "Задачи по математике Q6",
+  "math_7" = "Задачи по математике Q7",
+  "math_8" = "Задачи по математике Q8",
+  "math_9" = "Задачи по математике Q9",
+
+  "stats_1" = "Задачи по статистике Q1",
+  "stats_2" = "Задачи по статистике Q2",
+  "stats_3" = "Задачи по статистике Q3",
+  "stats_4" = "Задачи по статистике Q4",
+  "stats_5" = "Задачи по статистике Q5",
+  "stats_6" = "Задачи по статистике Q6",
+  "stats_7" = "Задачи по статистике Q7",
+  "stats_8" = "Задачи по статистике Q8",
+  "stats_9" = "Задачи по статистике Q9",
+  "stats_10" = "Задачи по статистике Q10",
+
+  "prog_2" = "Задачи на программирование Q2",
+  "prog_3" = "Задачи на программирование Q3",
+  "prog_4" = "Задачи на программирование Q4",
+  "prog_5" = "Задачи на программирование Q5",
+  "prog_6" = "Задачи на программирование Q6",
+  "prog_7" = "Задачи на программирование Q7"
+)
+
+entry_test_names_25 <- c(
+  "id" = "ID учащегося",
+
+  "math_1" = "Математика Q1",
+  "math_2" = "Математика Q2",
+  "math_3" = "Математика Q3",
+  "math_4" = "Математика Q4",
+
+  "stats_1" = "Статистика Q1",
+  "stats_2" = "Статистика Q2",
+  "stats_3" = "Статистика Q3",
+  "stats_4" = "Статистика Q4",
+
+  "prog_2" = "Программирование на R Q2",
+  "prog_3" = "Программирование на R Q3",
+  "prog_4" = "Программирование на R Q4",
+  "prog_5" = "Программирование на R Q5"
+)
+```
+
+
+```{r func-for-read-entry-scores-n-day}
+read_one <- function(f, sheet, wanted) {
+  header <- read_excel(f, sheet = sheet, n_max = 0)
+  present <- intersect(wanted, names(header))
+  present_names <- names(wanted)[wanted %in% present]
+  present <- setNames(present, present_names)
+
+  df <- read_excel(f, sheet = sheet)
+  df_q <- df |>
+    select(present) |>
+    filter(!if_all(-id, is.na)) |>
+    mutate(
+      across(-id, ~ as.integer(.x))
+    ) |>
+    pivot_longer(
+      cols = !id,
+      names_to = "q",
+      values_to = "score"
+    )
+
+  df_day <- df |>
+    select(present) |>
+    filter(!if_all(-id, is.na)) |>
+    select(id) |>
+    mutate(
+      day = if_else(
+        str_detect(as.character(id), "2021"),
+        as.integer(sheet %% 2 + 1),
+        as.integer(sheet)
+      )
+    )
+
+  df_test_sum <- df |>
+    select(present) |>
+    filter(!if_all(-id, is.na)) |>
+    mutate(
+      test_score = as.integer(rowSums(across(-id), na.rm = TRUE)),
+      test_max = length(present) - 1L
+    ) |>
+    select(id, test_score, test_max)
+
+  list(entry_test = df_q, entry_day = df_day, entry_test_sum = df_test_sum)
+}
+
+read_both_days <- function(f, wanted) {
+  day1 <- read_one(f, 1, wanted)
+  day2 <- read_one(f, 2, wanted)
+
+  if (str_detect(f, "2021_22")) {
+    tmp <- day1
+    day1 <- day2
+    day2 <- tmp
+  }
+  # удалить оценки первого дня, если была еще одна сдача во второй день
+  both_days_ids <- intersect(day1$entry_day$id, day2$entry_day$id)
+
+  day1$entry_test <- day1$entry_test |> filter(!id %in% both_days_ids)
+  day1$entry_day <- day1$entry_day |> filter(!id %in% both_days_ids)
+  day1$entry_test_sum <- day1$entry_test_sum |> filter(!id %in% both_days_ids)
+
+  list(
+    entry_test = bind_rows(day1$entry_test, day2$entry_test),
+    entry_day = bind_rows(day1$entry_day, day2$entry_day) |>
+      mutate(twice_a_year = if_else(id %in% both_days_ids, T, F)),
+    entry_test_sum = bind_rows(day1$entry_test_sum, day2$entry_test_sum)
+  )
+}
+```
+
+```{r entry-test-filenames}
+start_years <- 2021:2025
+years <- sprintf("%d_%02d", start_years, (start_years + 1) %% 100)
+
+files <- sprintf(
+  "harmonized_data_short/%s/02_Успеваемость.xlsx",
+  years
+)
+```
+
+```{r entry-test-scores-n-day}
+results <- files |>
+  map(\(f) {
+    etn <- if (str_detect(f, "_26")) entry_test_names_25 else entry_test_names
+    read_both_days(f, etn)
+  }) |>
+  compact() |>
+  transpose()
+
+entry_test_scores <- bind_rows(results$entry_test) |> arrange(id)
+entry_test_days <- bind_rows(results$entry_day) |> arrange(id)
+entry_test_sum_scores <- bind_rows(results$entry_test_sum) |> arrange(id)
+```
+
+```{r clin-score}
+clin_sheet <- c(
+  "Творческое задание",
+  "Заявка и отбор",
+  "Финальный список отбора",
+  "Отбор 1",
+  "Отбор 2"
+)
+
+clin <- map2(c(files[-1], files[5]), clin_sheet, \(f, sh) {
+  df <- read_excel(f, sheet = sh, col_types = c("text", "skip", "numeric"))
+  df |> rename(!!!setNames(names(df)[c(1, 2)], c("id", "clin")))
+}) |>
+  bind_rows() |>
+  drop_na(clin) |>
+  mutate(
+    clin_max = 10
+  )
+
+# в 2021 другой формат хранения
+clin_21_day1 <- read_excel(files[1], sheet = 2) |>
+  select(test_names["id"], clin = `Клиническое исследование Q2`) |>
+  filter(!if_all(-id, is.na))
+
+clin_21 <- read_excel(files[1], sheet = 1) |>
+  select(test_names["id"], clin = `Клиническое исследование Q2`) |>
+  filter(!if_all(-id, is.na)) |>
+  bind_rows(clin_21_day1) |>
+  distinct(id, .keep_all = T) |>
+  mutate(
+    clin_max = 5
+  ) |>
+  arrange(id)
+
+
+clin <- clin |>
+  bind_rows(clin_21)
+
+```
+
+```{r test-clin-scores_join}
+entry_summed_scores <- entry_test_sum_scores |>
+  left_join(clin, by = c("id"))
+```
+
+```{r}
+entry_summed_scores
+
+```
+
+## Краткое описание
+1. entry_test_scores - Баллы за тест (`длинный формат`). Если тест сдавался дважды - баллы за вторую попытку.
+  - id, q (код вопроса), score (0/1)
+1. entry_test_days - День сдачи
+  - id, day (1/2), twice_a_year (было ли две попытки, T/F)
+    - `NB`: извлечь из открытых ответов, были ли в предыдущие года попытки отбора / отчисление
+1. entry_summed_scores - Сумма и максимум за тест и за ТЗ
+  - id, test_score, test_max (макс. сумма баллов), clin (ТЗ), clin_max (макс. балл за ТЗ)
+    - `NB1`: в 2024 сумма в первый день 15, во второй - 17 (+2 по статистике)
+    - `NB2`: !!! уточнить, что макс. балл за ТЗ с 2022 года всегда был 10.
+
+```{r}
+entry_test_scores |>
+  write.csv("data/joined/entrance/entry_test_scores.csv", row.names = FALSE)
+entry_test_days |>
+  write.csv("data/joined/entrance/entry_test_days.csv", row.names = FALSE)
+entry_summed_scores |>
+  write.csv("data/joined/entrance/entry_summed_scores.csv", row.names = FALSE)
+```
+
+
+
+
+# 3. Успеваемость - итоговые оценки
