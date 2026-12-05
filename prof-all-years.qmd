@@ -7,6 +7,8 @@ library(tidyverse)
 ```
 
 ```{r}
+#| eval: false
+
 dir(
   path = "harmonized_data_short", 
   recursive = TRUE, 
@@ -40,6 +42,7 @@ dir(
     ) %>% 
   filter(!is.na(raw_status)) %>% 
   select(-contains("name")) %>% 
+  # colnames()
   write_csv("data/cities+status_raw.csv")
 ```
 
