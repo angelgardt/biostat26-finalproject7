@@ -1,0 +1,311 @@
+---
+title: "Preprocessing 24-25"
+execute:
+  error: false
+---
+
+```{r}
+#| include: false
+# При первом запуске установите пакеты: install.packages(c("tidyverse", "readxl", "writexl"))
+library(tidyverse)
+```
+
+## Import Data
+
+```{r}
+data_dir <- file.path("harmonized_data_short", "2024_25")
+path01 <- file.path(data_dir, "01_Общие_сведения.xlsx")
+path02 <- file.path(data_dir, "02_Успеваемость.xlsx")
+
+read_workbook <- function(path) {
+  readxl::excel_sheets(path) %>%
+    set_names() %>%
+    map(\(sheet) {
+      x <- readxl::read_excel(
+        path, sheet = sheet, trim_ws = FALSE, .name_repair = "minimal"
+      )
+      names(x) <- make.unique(str_squish(names(x)), sep = "__")
+      x <- x %>% rename(stud_id = `ID учащегося`, pseudonym = Псевдоним)
+      if (anyNA(x$stud_id) || anyDuplicated(x$stud_id) > 0L) {
+        stop("Пустой или повторяющийся stud_id в ", basename(path), ", лист «", sheet, "».")
+      }
+      x
+    })
+}
+
+gen_info <- read_workbook(path01)
+acad_perf <- read_workbook(path02)
+
+pseudonyms <- c(gen_info, acad_perf) %>%
+  map(\(x) select(x, stud_id, pseudonym)) %>%
+  bind_rows() %>%
+  filter(!is.na(pseudonym)) %>%
+  distinct()
+
+if (anyDuplicated(pseudonyms$stud_id) > 0L) {
+  stop("На разных листах у одного stud_id указаны разные псевдонимы.")
+}
+
+join_students <- function(tables) {
+  tables %>%
+    map(\(x) select(x, -any_of("pseudonym"))) %>%
+    reduce(full_join, by = "stud_id", relationship = "one-to-one")
+}
+```
+
+## General Info
+
+```{r}
+general_info <- gen_info$`Финальный список отбора` %>%
+  rename(
+    location = `Страна и город`,
+    role_status = `Должность/год обучения`,
+    ib_alumni_answer = `Являетесь ли вы студентом или выпускником годовой программы переподготовки Института биоинформатики?`,
+    prior_ib_events = `Принимали ли вы участие в других образовательных мероприятиях Института биоинформатики?`,
+    work_description = `Расскажите подробнее о вашей работе: какими исследованиями вы занимаетесь, с какими проблемами в анализе собственных данных вы сталкиваетесь`,
+    data_analysis_exp = `Есть ли у вас опыт в анализе данных?`,
+    r_programming_exp = `Есть ли у вас опыт программирования на языке R?`,
+    expectations = `Что вы ожидаете от участия в программе?`,
+    future_application = `Как вы планируете применять полученные на программе знания в дальнейшем?`,
+    comments = Комментарии
+  ) %>%
+  mutate(is_ib_alumni = case_when(ib_alumni_answer == "Да" ~ 1L, ib_alumni_answer == "Нет" ~ 0L))
+
+expelled <- gen_info$Отчисленные %>%
+  rename(expulsion_mark = `Отчислен(а)`) %>%
+  mutate(
+    is_expelled = case_when(
+      expulsion_mark == "Да" ~ 1L,
+      is.na(expulsion_mark) | expulsion_mark == "Нет" ~ 0L
+    )
+  )
+
+gen_info_merged <- join_students(list(general_info, expelled))
+```
+
+## Intro Exam
+
+Баллы вступительных тестов Stepik объединены в один набор колонок. При наличии двух результатов используется второй вариант целиком. Номер выбранного варианта записывается в `stream_stepik`.
+
+```{r}
+rename_intro <- function(x, stat_questions) {
+  old_names <- c(
+    paste0("Задачи по математике Q", 1:6),
+    paste0("Задачи по статистике Q", stat_questions),
+    paste0("Задачи на программирование Q", 2:6),
+    "total"
+  )
+  new_names <- c(
+    paste0("intro_math_q", 1:6),
+    paste0("intro_stat_q", stat_questions),
+    paste0("intro_rprog_q", 2:6),
+    "intro_total_test"
+  )
+  x %>% rename(all_of(set_names(old_names, new_names)))
+}
+
+stepik_intro_1 <- rename_intro(acad_perf$`Stepik вступительный 1`, 1:4) %>%
+  mutate(stream_stepik = 1L)
+
+stepik_intro_2 <- rename_intro(acad_perf$`Stepik вступительный 2`, 1:6) %>%
+  mutate(stream_stepik = 2L)
+
+stepik_intro <- bind_rows(stepik_intro_1, stepik_intro_2) %>%
+  filter(!is.na(intro_total_test)) %>%
+  arrange(desc(stream_stepik)) %>%
+  distinct(stud_id, .keep_all = TRUE)
+
+creative_task <- acad_perf$`Финальный список отбора` %>%
+  rename(intro_creative_task = ТЗ)
+
+intro_exam_clean <- join_students(list(stepik_intro, creative_task))
+```
+
+## Diploma Grades
+
+```{r}
+grades_diploma <- acad_perf$`Оценки для диплома` %>%
+  rename(
+    diploma_source_row = `Строка в источнике`,
+    grade_tv_stats = `ТВ и биостатистика`,
+    grade_tv_stats_a = `Без заголовка [D]`,
+    grade_multivariate = `Многофакторный анализ`,
+    grade_multivariate_a = `Без заголовка [F]`,
+    grade_evidence_medicine = `Методология доказательной медицины`,
+    grade_evidence_medicine_a = `Без заголовка [H]`,
+    grade_data_viz = `Визуализация данных`,
+    grade_data_viz_a = `Без заголовка [J]`,
+    grade_data_management = `Управление данными`,
+    grade_data_management_a = `Без заголовка [L]`,
+    grade_regulatory = `Основы регуляторики`,
+    grade_data_automation = `Автоматизация обработки данных`,
+    grade_sample_size = `Методы рассчёта выборки`,
+    grade_medical_machine_learning = `Машинное обучение в медицине`,
+    grade_bioequiv = `Анализ биоэквивалентности`,
+    grade_specialtopics = `Специальные разделы биостатистики`,
+    grade_biostatpract = `Практикум по индустриальной биостатистике`,
+    grade_research_project = `Научный проект`,
+    grade_research_project_a = `Без заголовка [U]`
+  )
+```
+
+## Courses
+
+Баллы с числовых колонок читаются как числа. В колонках со смешанным содержимым сохраняются и баллы, и отметки вроде «Не сдано».
+
+### Prob Theory & Stats
+
+```{r}
+tv_stat <- acad_perf$`ТВ + стат` %>%
+  rename(
+    tv_stats_hw1 = `ДЗ №1, ДЛ–17 сент`,
+    tv_stats_hw2 = `ДЗ №2, ДЛ–13 окт`,
+    tv_stats_statistical_methods = `Стат методы`,
+    tv_stats_sum = SUM,
+    tv_stats_sum_roundup = `SUM ROUNDUP`,
+    tv_stats_grade = Оценка,
+    tv_stats_grade_a = `A/F`
+  )
+```
+
+### Evidence Medicine & Medical Data
+
+```{r}
+evidence_medicine <- acad_perf$Док.Мед %>%
+  rename(
+    evidence_medicine_hw1 = `ДЗ №1, ДЛ–22 сент`,
+    evidence_medicine_hw2 = `ДЗ №2, ДЛ–6 окт`,
+    evidence_medicine_final_hw = `Финальное ДЗ, 12 окт`,
+    grade_medical_data = `Специфика мед данных`,
+    evidence_medicine_sum = SUM,
+    evidence_medicine_sum_roundup = `SUM ROUNDUP`,
+    evidence_medicine_grade = Оценка,
+    evidence_medicine_grade_a = `A/F`
+  )
+```
+
+### Data Viz
+
+```{r}
+data_viz <- acad_perf$Датавиз %>%
+  rename(
+    data_viz_hw1 = `ДЗ №1, ДЛ–28 сент`,
+    data_viz_hw2 = `ДЗ №2, ДЛ–13 окт`,
+    data_viz_hw3 = `ДЗ №3, ДЛ–17 ноябр`,
+    data_viz_sum = SUM,
+    data_viz_roundup = `SUM ROUNDUP`,
+    data_viz_grade = Оценка,
+    data_viz_grade_a = `A/F`
+  )
+```
+
+### Data Management & Stat Prog
+
+```{r}
+data_management <- acad_perf$`Управление данными` %>%
+  rename(
+    data_management_hw1_first = `ДЗ №1, ДЛ–3 ноябр`,
+    data_management_hw1_second = `ДЗ №1, ДЛ–3 ноябр__1`,
+    data_management_sum = SUM,
+    data_management_sum_roundup = `SUM ROUNDUP`,
+    data_management_grade = Оценка,
+    data_management_grade_a = `A/F`
+  )
+```
+
+### Regression
+
+```{r}
+regression <- acad_perf$Регрессия %>%
+  rename(
+    regression_hw1 = `ДЗ №1, ДЛ–22 дек`,
+    regression_multiple_comparisons_bonus = `Множ. сравнения (доп)`,
+    regression_sum = SUM,
+    regression_grade = Оценка,
+    regression_grade_a = `A/F`
+  )
+```
+
+### Sample Size Justification
+
+```{r}
+sample_size <- acad_perf$`Расчёт выборки` %>%
+  rename(
+    sample_size_hw = `ДЗ №1, ДЛ–23 дек`,
+    sample_size_grade = `Без заголовка [E]`
+  )
+```
+
+### Regulations
+
+```{r}
+regulatory <- acad_perf$Регуляторика %>%
+  rename(
+    regulatory_score = `Тест на Stepik, ДЛ–29 дек`,
+    regulatory_grade = `Без заголовка [E]`
+  )
+```
+
+### R Stepik
+
+```{r}
+r_stepik <- acad_perf$R_Stepik %>%
+  rename(
+    r_stepik_hw_score = `ДЗ, ДЛ–13/27 окт`,
+    grade_r_stepik = `Без заголовка [F]`
+  )
+```
+
+### Project
+
+```{r}
+research_project <- acad_perf$Проект %>%
+  rename(
+    research_project_grade = Оценка,
+    research_project_grade_a = `A/F`
+  )
+```
+
+## Merge All
+
+```{r}
+full_data <- join_students(list(
+  gen_info_merged, intro_exam_clean, grades_diploma, tv_stat, evidence_medicine,
+  data_viz, data_management, regression, sample_size, regulatory, r_stepik, research_project
+)) %>%
+  left_join(pseudonyms, by = "stud_id", relationship = "one-to-one") %>%
+  mutate(
+    year = "24/25",
+    stream = NA_integer_
+  ) %>%
+  relocate(stud_id, pseudonym, year, stream) %>%
+  arrange(stud_id)
+```
+
+## Check & Export `full_data`
+
+```{r}
+source_ids <- c(gen_info, acad_perf) %>%
+  map("stud_id") %>%
+  list_c() %>%
+  unique()
+
+stopifnot(
+  anyDuplicated(full_data$stud_id) == 0L,
+  setequal(full_data$stud_id, source_ids)
+)
+
+dim(full_data)
+```
+
+```{r}
+#| include: false
+out_dir <- file.path("data", "24-25")
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+
+write_csv(full_data, file.path(out_dir, "full_data_24-25.csv"), na = "")
+writexl::write_xlsx(
+  list(students = full_data),
+  path = file.path(out_dir, "full_data_24-25.xlsx")
+)
+```
