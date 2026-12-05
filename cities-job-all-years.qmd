@@ -161,7 +161,8 @@ cities_job_raw %>%
 
 :::
 
-**Файл с результатами:** `data/restored_structure_cities_job.csv`.
+- **Файл с результатами:** `data/restored_structure_cities_job.csv`.
+- **Файл для трассировки:** `data/restored_structure_audit.csv`.
 
 ```{r}
 cities_job <- read_csv("data/restored_structure_cities_job.csv")
