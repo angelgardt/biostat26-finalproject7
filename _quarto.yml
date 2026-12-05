@@ -26,6 +26,9 @@ website:
         - eda_25-26.qmd
         - eda_template.qmd
 
+    - section: "Data-joining"
+      contents: 
+        - data_joining.qmd
 format:
   html:
     html:
