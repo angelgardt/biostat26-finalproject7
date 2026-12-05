@@ -1,14 +1,10 @@
 ---
-title: "Объединение данных между годами"
-format:
-  html:
-    embed-resources: true
-    toc: true
-    toc-title: "Оглавление"
-execute:
-  cache: false
-  echo: false
-  warning: true
+title: "Data joining"
+code-fold: true
+code-summary: "Код"
+execute: 
+  error: true
+  warning: false
 ---
 
 ```{r}
