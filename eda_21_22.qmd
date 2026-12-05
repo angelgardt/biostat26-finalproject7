@@ -1,10 +1,5 @@
 ---
 title: "Минимальный EDA оценок и отчислений: 2021-2022 и 2022-2023"
-format:
-  html:
-    embed-resources: true
-    toc: true
-    toc-title: "Оглавление"
 execute:
   cache: false
   echo: false

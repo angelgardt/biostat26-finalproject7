@@ -13,10 +13,16 @@ website:
   sidebar: 
     style: docked
     contents:
-    - section: "Preproc & EDA"
+    - section: "Preproc"
       contents: 
         - spec.qmd
+        - preproc_21_22.qmd
+        - preproc_24-25.qmd
         - preproc_25-26.qmd
+    - section: "EDA"
+      contents: 
+        - eda_21_22.qmd
+        - eda24-25.qmd
         - eda_25-26.qmd
         - eda_template.qmd
 
@@ -28,8 +34,6 @@ format:
       dark: darkly
     css: styles.css
     toc: true
+    toc-title: "Оглавление"
     embed-resources: true
     lightbox: true
-
-
-
