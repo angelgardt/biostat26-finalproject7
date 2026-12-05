@@ -19,6 +19,7 @@ website:
         - preproc_21_22.qmd
         - preproc_24-25.qmd
         - preproc_25-26.qmd
+        - cities-job-all-years.qmd
     - section: "EDA"
       contents: 
         - eda_21_22.qmd
