@@ -159,6 +159,8 @@ files <- sprintf(
   "harmonized_data_short/%s/02_Успеваемость.xlsx",
   years
 )
+
+files[2] <- "harmonized_data_short/2022_23/02_Успеваемость_обновл.xlsx"
 ```
 
 ```{r entry-test-scores-n-day}
@@ -196,11 +198,11 @@ clin <- map2(c(files[-1], files[5]), clin_sheet, \(f, sh) {
 
 # в 2021 другой формат хранения
 clin_21_day1 <- read_excel(files[1], sheet = 2) |>
-  select(test_names["id"], clin = `Клиническое исследование Q2`) |>
+  select(entry_test_names["id"], clin = `Клиническое исследование Q2`) |>
   filter(!if_all(-id, is.na))
 
 clin_21 <- read_excel(files[1], sheet = 1) |>
-  select(test_names["id"], clin = `Клиническое исследование Q2`) |>
+  select(entry_test_names["id"], clin = `Клиническое исследование Q2`) |>
   filter(!if_all(-id, is.na)) |>
   bind_rows(clin_21_day1) |>
   distinct(id, .keep_all = T) |>
@@ -454,6 +456,7 @@ courses <- courses |>
     course = "ebm",
     year = 2024,
     joined = "ebm",
+    consists_of = "medical_data",
     full_name = "Методология доказательной медицины"
   ) |>
   add_row(
@@ -466,6 +469,7 @@ courses <- courses |>
     course = "data_manag",
     year = 2024,
     joined = "data_manag",
+    consists_of = "stat_prog",
     full_name = "Управление данными"
   ) |>
   add_row(
@@ -533,6 +537,7 @@ courses <- courses |>
     course = "ebm",
     year = 2025,
     joined = "ebm",
+    consists_of = "medical_data",
     full_name = "3. Методология доказательной медицины"
   ) |>
   add_row(
@@ -545,6 +550,7 @@ courses <- courses |>
     course = "data_manag",
     year = 2025,
     joined = "data_manag",
+    consists_of = "stat_prog",
     full_name = "5. Управление данными"
   ) |>
   add_row(
@@ -648,7 +654,8 @@ final_grades_21 <- final_grades_21 |>
   left_join(
     max_score,
     by = c("course_id"),
-  )
+  ) |>
+  mutate(course_id = as.integer(course_id))
 ```
 
 ```{r final-grades-func}
@@ -714,7 +721,8 @@ process_grades <- function(
         .default = NA
       )
     ) |>
-    left_join(max_score, by = "course_id")
+    left_join(max_score, by = "course_id") |>
+    mutate(course_id = as.integer(course_id))
 }
 ```
 
@@ -776,7 +784,7 @@ final_grades |> sample_n(6)
         - зачет - score=0/1 из max_score=1
         - A,B,C,D,E -> 5, 4.5, 4, 3.5, 3 из max_score=5
         - индустриальная биоинформатика: Stepik,зачет,отлично -> 3,4,5 из max_score=5
-        
+
 `NB`: Оценки 2022 - пока что суррогат из оценок за ДЗ
 ```{r}
 courses |>
@@ -785,9 +793,363 @@ final_grades |>
   write.csv("data/joined/final/final_grades.csv", row.names = FALSE)
 ```
 
+# 4. ДЗ
 
-```{r}
-courses
+Оценок за ДЗ в 2021 нет.
+
+```{r read-year-hw-by-sheets}
+read_one <- function(course, sheet, cols, max_vals, filename) {
+  df <- read.xlsx(filename, sheet = sheet, colNames = TRUE, sep.names = " ")
+  names(df) <- make.unique(names(df), sep = "_")
+  df |>
+    select(c(1, cols)) |>
+    rename(id_renaming) |>
+    mutate(course = course, .before = 2) |>
+    mutate(
+      across(
+        -c(id, course),
+        ~ {
+          num <- suppressWarnings(as.numeric(.x))
+          case_when(
+            !is.na(num) ~ num,
+            str_detect(.x, "^\\d+/\\d+$") ~ as.numeric(str_extract(
+              .x,
+              "^\\d+"
+            )),
+            .x == "Done" ~ 1,
+            .x == "Сдано" ~ 1,
+            .x == "Зачёт" ~ 1,
+            .x == "Не сдано" ~ NA_real_,
+            .x == "не сдано" ~ NA_real_,
+            .x %in% c("A", "А") ~ 5,
+            .x %in% c("B", "В") ~ 4.5,
+            .x %in% c("C", "С") ~ 4,
+            .x == "D" ~ 3.5,
+            .x %in% c("E", "Е") ~ 3,
+            .default = NA_real_
+          )
+        }
+      )
+    ) |>
+    pivot_longer(
+      cols = -c(id, course),
+      names_to = "hw_raw",
+      values_to = "score"
+    ) |>
+    mutate(
+      hw_num = match(hw_raw, unique(hw_raw)),
+      max_score = max_vals[hw_num]
+    )
+}
+
+process_hw <- function(hw_manifest, courses, year, filename) {
+  hw_list <- lapply(seq_len(nrow(hw_manifest)), function(i) {
+    read_one(
+      hw_manifest$course[i],
+      hw_manifest$sheet[i],
+      hw_manifest$cols[[i]],
+      hw_manifest$max[[i]],
+      filename = filename
+    )
+  })
+
+  hw_list |>
+    bind_rows() |>
+    relocate(score, .before = last_col()) |>
+    left_join(
+      courses |>
+        filter(year == .env$year) |>
+        select(course_id = id, course),
+      by = "course"
+    ) |>
+    select(stud_id = id, course_id, hw_raw, hw_num, score, max_score)
+}
 ```
 
-# 4. ДЗ
+
+```{r hw_readpar_23}
+hw_readpar_23 <- tibble(
+  course = c(
+    "ebm",
+    "regulatory",
+    "tv_stats",
+    "tv_stats",
+    "data_auto",
+    "medical_data",
+    "data_manag",
+    "data_viz",
+    "multivar"
+  ),
+  sheet = 5:13,
+  cols = list(5:7, 4, 4:6, 3, 4, 5, 3, 5:6, 4),
+  max = list(
+    c(100, 100, 100),
+    1,
+    c(100, 100, 100),
+    100,
+    100,
+    100,
+    100,
+    c(100, 100),
+    100
+  )
+)
+```
+
+```{r hw_readpar_24}
+hw_readpar_24 <- tibble(
+  course = c(
+    "tv_stats",
+    "multivar",
+    "ebm",
+    "data_viz",
+    "data_manag",
+    "regulatory",
+    "data_auto",
+    "sample_size",
+    "research"
+  ),
+  sheet = c(5:13),
+  cols = list(3:5, 3:4, 3:6, 3:5, 3:4, 3, 3, 3, 4),
+  max = list(
+    c(100, 100, 100),
+    c(100, 1),
+    c(100, 100, 1, 100),
+    c(100, 100, 100),
+    c(100, 100),
+    25,
+    100,
+    100,
+    5
+  )
+)
+```
+
+```{r hw_readpar_25}
+hw_readpar_25 <- tibble(
+  course = c(
+    "tv_stats",
+    "data_auto",
+    "ebm",
+    # "medical_data",
+    "data_viz",
+    "data_manag",
+    "multivar",
+    "sample_size",
+    "biostat_add",
+    "regulatory",
+    "research"
+  ),
+  sheet = c(6:8, 10:16),
+  cols = list(4:7, 3, 3:5, 3:5, 3:4, 3, 3, 3, 3, 5),
+  max = list(
+    c(100, 100, 100, 100),
+    1,
+    c(100, 100, 100),
+    # 100,
+    c(100, 100, 100),
+    c(100, 100),
+    100,
+    100,
+    100,
+    25,
+    5
+  )
+)
+```
+
+```{r add-absent-hw}
+combine_hw_final <- function(
+  hw_manifest,
+  final_grades,
+  courses,
+  year,
+  filename
+) {
+  hw <- process_hw(hw_manifest, courses, year, filename)
+
+  no_hw <- courses |>
+    filter(year == .env$year) |>
+    pull(id) |>
+    setdiff(hw$course_id)
+
+  final_hw <- final_grades |>
+    filter(course_id %in% no_hw) |>
+    mutate(
+      hw_raw = "final_grade",
+      hw_num = 1L
+    )
+
+  hw |>
+    bind_rows(final_hw) |>
+    relocate(score, .before = last_col())
+}
+```
+
+```{r hw-23-24-25}
+years <- c(2023, 2024, 2025)
+
+hw <- years |>
+  set_names() |>
+  map(
+    ~ combine_hw_final(
+      hw_manifest = get(paste0("hw_readpar_", substr(.x, 3, 4))),
+      final_grades = get(paste0("final_grades_", substr(.x, 3, 4))),
+      courses = courses,
+      year = .x,
+      filename = files[.x - 2020]
+    )
+  ) |>
+  bind_rows()
+```
+
+```{r mock-hw-21}
+# Нет оценок за ДЗ, подставляем из итоговых
+hw_21 <- final_grades_21 |>
+  mutate(
+    hw_raw = "final_grade",
+    hw_num = 1L
+  ) |>
+  relocate(last_col(offset = 1):last_col(), .after = 2)
+
+```
+
+```{r hw_readpar_22}
+hw_readpar_22 <- tibble(
+  course = c(
+    "tv_stats",
+    "ebm",
+    "data_auto",
+    "medical_data",
+    "data_viz",
+    "anova",
+    "regression",
+    "regulatory"
+  ),
+  sheet = 4:11,
+  cols = list(3:5, 3:4, 3, 3, 3:4, 3:4, 3, 3),
+  max = list(
+    c(100, 100, 100),
+    c(100, 1),
+    100,
+    100,
+    c(1, 1),
+    c(100, 100),
+    7,
+    25
+  )
+)
+```
+
+
+```{r hw_22}
+hw_22 <- process_hw(hw_readpar_22, courses, 2022, files[2])
+```
+
+```{r hw}
+hw_all <- hw_21 |>
+  bind_rows(hw_22) |>
+  bind_rows(hw)
+
+hw_all |> sample_frac(0.001)
+```
+
+```{r}
+hw_all |>
+  write.csv("data/joined/homeworks/hw_grades.csv", row.names = FALSE)
+```
+
+1. **hw_grades** - Оценки за ДЗ. Если по дисциплине нет вкладки с ДЗ, оценка берется из аттестата с пометкой `hw_raw = final_grade`
+    - stud_id, course_id (ссылка на final/courses), hw_raw, hw_num (No. ДЗ внутри дисциплины), score, max_score
+        - hw_raw содержит доп.информацию о ДЗ (сроки, тип или факт того, что оценка взята из аттестата)
+`NB`
+- 2021:
+    - Оценок за ДЗ в 2021 нет. Копипаст.
+- 2022:
+    - регуляторика тест на 25 баллов (см. далее)
+- 2023:
+    - ?зачет = if_else(итоговая оценка > 60, 1, 0)
+    - итоговая оценка = среднее(оценки за ДЗ из 100 баллов)
+- 2024:
+    - ? stat_prog в data_manag
+    - medical_data в ebm
+    - ? регуляторика тест на 25 баллов?
+- 2025:
+    - stat_prog в data_manag
+    - ? biostat_add == survival?
+    - ? регуляторика тест на 25 баллов? Есть 26
+    - medical_data есть и в ebm, и отдельно (в аттестате только ebm)
+
+## Итоговые оценки для 2022
+Суррогат из оценок
+
+```{r}
+final_grades_22 <- hw_22 |>
+  mutate(score_pct = score / max_score * 100) |>
+  group_by(stud_id, course_id) |>
+  summarise(
+    score = mean(score_pct, na.rm = F),
+    .groups = "drop"
+  ) |>
+  mutate(
+    max_score = 100
+  )
+```
+
+```{r}
+final_grades_22 |>
+  write.csv("data/joined/final/22_tmp_final_grades.csv", row.names = FALSE)
+```
+# 5. Отчисление
+
+```{r expelled-filenames}
+start_years <- 2021:2025
+years <- sprintf("%d_%02d", start_years, (start_years + 1) %% 100)
+
+expelled_files <- sprintf(
+  "harmonized_data_short/%s/01_Общие_сведения.xlsx",
+  years
+)
+expelled_files[1] <- "harmonized_data_short/2021_22/02_Успеваемость.xlsx"
+```
+
+```{r}
+df_21 <- read.xlsx(
+  expelled_files[1],
+  sheet = 3,
+  cols = c(1, 12),
+  sep.names = " "
+)
+
+expelled_21 <- tibble(
+  id = df_21[[1]],
+  expelled = case_when(
+    str_detect(df_21[[2]], "Диплом") ~ F,
+    startsWith(df_21[[2]], "Справка") ~ T,
+    .default = T # NA
+  )
+)
+```
+
+
+```{r}
+expelled <- map_dfr(expelled_files[-1], function(f) {
+  df <- read.xlsx(f, sheet = "Отчисленные", colNames = TRUE, sep.names = " ")
+  tibble(
+    id = df[[1]],
+    expelled = coalesce(df[[3]] == "Да", FALSE)
+  )
+})
+
+all_expelled <- expelled_21 |> bind_rows(expelled)
+
+```
+```{r}
+all_expelled |>
+  write.csv("data/joined/is_expelled.csv", row.names = FALSE)
+```
+## Краткое описание таблиц
+
+1. **is_expelled**
+    - id, expelled (T/F)
+
