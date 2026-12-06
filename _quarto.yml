@@ -30,6 +30,9 @@ website:
     #   contents: 
     #     - dag-nglgrdt.qmd
 
+    - section: "Data-joining"
+      contents: 
+        - data_joining.qmd
 format:
   html:
     html:
