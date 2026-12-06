@@ -2,6 +2,7 @@
 **/*.quarto_ipynb
 
 drafts/*
+*/drafts/*
 *.Rproj
 .Rhistory
 .Rproj.user
