@@ -1,8 +1,7 @@
 /.quarto/
 **/*.quarto_ipynb
 
-_drafts/*
-
+drafts/*
 *.Rproj
 .Rhistory
 .Rproj.user
