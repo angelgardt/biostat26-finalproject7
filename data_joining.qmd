@@ -9,14 +9,151 @@ execute:
 
 ```{r}
 #| warning: false
-library(readxl)
 library(openxlsx)
+library(readxl)
+library(stringr)
 library(tidyverse)
 library(ggplot2)
 ```
 
 # 1. Общая информация
+```{r general-info-names}
+general_info_names <- c(
+  "id",
+  "name",
+  "year",
+  "location",
+  "role_status",
+  "is_ib_alumni"
+)
 
+other_genenral_info <- c(
+  "diploma", # явным образом только в 2022
+  "prior_ib_events", # возможно несколько событий
+  "info_source" # откуда узнали о программе, явный множественный выбор только в 2025
+)
+```
+```{r general-info-filenames}
+start_years <- 2021:2025
+years <- sprintf("%d_%02d", start_years, (start_years + 1) %% 100)
+
+gen_files <- sprintf(
+  "harmonized_data_short/%s/01_Общие_сведения.xlsx",
+  years
+)
+```
+
+```{r general-id-name-year-city-work}
+read_one <- function(path) {
+  df <- read_excel(path, sheet = 1, range = cell_cols(1:2))
+  names(df)[1:2] <- c("id", "name")
+
+  folder <- basename(dirname(path))
+  year <- as.integer(str_extract(folder, "^\\d+"))
+  df$year <- year
+
+  df
+}
+
+cities_n_jobs_parsed <- "data/restored_structure_cities_job.csv"
+
+name_year_city_work_table <- map_dfr(gen_files, read_one) |>
+  left_join(
+    read_csv(cities_n_jobs_parsed, show_col_types = FALSE),
+    by = "id"
+  ) |>
+  mutate(clin_background = if_else(clin_background == "да", T, F))
+
+name_year_city_work_table |> sample_frac(0.02)
+```
+
+```{r general-ib-alumini}
+read_alumni <- function(path, idx) {
+  col <- dplyr::case_when(
+    idx %in% 1:3 ~ 5,
+    idx == 4 ~ 4,
+    idx == 5 ~ 11
+  )
+
+  read_two <- function(sheet) {
+    df <- read_excel(
+      path,
+      sheet = sheet,
+      col_names = FALSE,
+      .name_repair = "minimal",
+      skip = 1
+    )
+    tibble(id = df[[1]], val = df[[col]])
+  }
+
+  if (idx == 5) {
+    s1 <- read_two(1) |> mutate(..row = row_number())
+    s2 <- read_two(2) |> mutate(..row = row_number())
+    out <- full_join(s1, s2, by = "..row", suffix = c("_1", "_2")) |>
+      mutate(
+        id = coalesce(id_1, id_2),
+        val = ifelse(is.na(val_1) | val_1 == "", val_2, val_1)
+      ) |>
+      select(id, val)
+  } else {
+    out <- read_two(1)
+  }
+
+  out |>
+    mutate(is_ib_alumni = if_else(tolower(val) == "да", T, F)) |>
+    select(id, is_ib_alumni)
+}
+
+is_alumini_table <- map2(gen_files, seq_along(gen_files), read_alumni) |>
+  bind_rows()
+
+is_alumini_table |> sample_frac(0.02)
+```
+
+```{r general-sex-age}
+start_years <- 2021:2025
+years <- sprintf("%d_%02d", start_years, (start_years + 1) %% 100)
+
+sex_age_files <- sprintf(
+  "demographicsat_admission/%s/Пол_и_возраст_при_поступлении.xlsx",
+  years
+)
+
+read_three_cols <- function(path) {
+  df <- read_excel(path, sheet = 1, 
+                   col_names = FALSE, .name_repair = "minimal",
+                   skip = 1)   # если в файле есть строка заголовка
+  names(df) <- c("name", "sex", "age")
+  df
+}
+
+sex_age_table <-map(sex_age_files, read_three_cols) |> bind_rows()
+
+sex_age_table |> sample_frac(0.02)
+```
+
+```{r}
+general_info <- name_year_city_work_table |>
+  left_join(is_alumini_table, by = "id") |>
+left_join(sex_age_table, by="name")
+
+general_info |> sample_frac(0.02)
+```
+
+
+## Краткое описание
+general_info
+  - id, name, year (год поступления), 
+  - state (страна), city (город), job_general_cat, clin_background (T/F): ИИ парсинг 
+  - is_ib_alumini (T/F)
+  - sex, age
+
+`NB`: не записано 
+    
+```{r}
+general_info |>
+  write.csv("data/joined/general_info.csv", row.names = FALSE)
+```
 
 
 # 2. Оценки входного тестирования
@@ -228,10 +365,8 @@ entry_summed_scores <- entry_test_sum_scores |>
 1. **entry_summed_scores** - Сумма и максимум за тест и за ТЗ
     - id, test_score, test_max (макс. сумма баллов), clin (ТЗ), clin_max (макс. балл за ТЗ)
     
-    `NB1`: в 2024 сумма в первый день 15, во второй - 17 (+2 по статистике)
+    `NB`: в 2024 сумма в первый день 15, во второй - 17 (+2 по статистике)
     
-    `NB2`: !!! уточнить, что макс. балл за ТЗ с 2022 года всегда был 10.
-
 ```{r}
 entry_test_scores |>
   write.csv("data/joined/entrance/entry_test_scores.csv", row.names = FALSE)
@@ -764,8 +899,8 @@ final_grades |> sample_n(6)
 ```
 
 - Расчет выборки/Колич. планирование, Анализ биоэквивалентности, Спец разделы биостатистики, Практикум по индустр. были в 2021 и 2022?
-- ML в 21, 22, 25?
-- 2023: что просто с зачетом (+ проект), для того нет вкладки с оценками за ДЗ
+- ML в 21, 22, 25? Нет
+- 2023: что просто с зачетом (+ проект), для того нет вкладки с оценками за ДЗ. Решение - дублировать итоговую оценку как оценку за ДЗ (единственное по конкретной дисциплине).
 
 ## Краткое описание
 1. **courses** - Список дисциплин по годам
@@ -807,6 +942,7 @@ read_one <- function(course, sheet, cols, max_vals, filename) {
         ~ {
           num <- suppressWarnings(as.numeric(.x))
           case_when(
+            !is.na(num) & (num > 0) & (num <= 1) ~ round(num * 25), # для регуляторики 2023: доля от 1
             !is.na(num) ~ num,
             str_detect(.x, "^\\d+/\\d+$") ~ as.numeric(str_extract(
               .x,
@@ -880,7 +1016,7 @@ hw_readpar_23 <- tibble(
   cols = list(5:7, 4, 4:6, 3, 4, 5, 3, 5:6, 4),
   max = list(
     c(100, 100, 100),
-    1,
+    25, # исходно максимум 1, оценка в долях от 1, но регуляторика везде это тест из 25 баллов
     c(100, 100, 100),
     100,
     100,
@@ -999,6 +1135,10 @@ hw <- years |>
   bind_rows()
 ```
 
+```{r}
+hw
+```
+
 ```{r mock-hw-21}
 # Нет оценок за ДЗ, подставляем из итоговых
 hw_21 <- final_grades_21 |>
@@ -1061,19 +1201,17 @@ hw_all |>
 `NB`
 - 2021:
     - Оценок за ДЗ в 2021 нет. Копипаст.
-- 2022:
-    - регуляторика тест на 25 баллов (см. далее)
 - 2023:
     - ?зачет = if_else(итоговая оценка > 60, 1, 0)
     - итоговая оценка = среднее(оценки за ДЗ из 100 баллов)
+    - регуляторика доля от 1, переведена в 25 (как и в других годах)
 - 2024:
     - ? stat_prog в data_manag
     - medical_data в ebm
-    - ? регуляторика тест на 25 баллов?
 - 2025:
     - stat_prog в data_manag
     - ? biostat_add == survival?
-    - ? регуляторика тест на 25 баллов? Есть 26
+    - по ТЕСТУ по регуляторике 26 из 25 (утв., что опечатка).
     - medical_data есть и в ebm, и отдельно (в аттестате только ebm)
 
 ## Итоговые оценки для 2022
