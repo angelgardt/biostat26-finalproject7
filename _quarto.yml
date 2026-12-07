@@ -26,6 +26,9 @@ website:
         - eda24-25.qmd
         - eda_25-26.qmd
         - eda_template.qmd
+    # - section: "DAG"
+    #   contents: 
+    #     - dag-nglgrdt.qmd
 
     - section: "Data-joining"
       contents: 
