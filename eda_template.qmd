@@ -378,7 +378,7 @@ cor_entry_test_scores_sums(entry_test_scores_sums, yr = "21/22")
 ```{r}
 #| label: entry-test-scores-sums-21-22-sig
 #| fig-size: 8
-#| fig-cap: "21/22 Статистически значимые корреляции суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
+#| fig-cap: "21/22 Статистически значимые корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
 
 cor_entry_test_scores_sums(entry_test_scores_sums, yr = "21/22", show.sig = TRUE)
 ```
@@ -398,7 +398,7 @@ cor_entry_test_scores_sums(entry_test_scores_sums, yr = "22/23")
 ```{r}
 #| label: entry-test-scores-sums-22-23-sig
 #| fig-size: 8
-#| fig-cap: "22/23 Статистически значимые корреляции суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
+#| fig-cap: "22/23 Статистически значимые корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
 
 cor_entry_test_scores_sums(entry_test_scores_sums, yr = "22/23", show.sig = TRUE)
 ```
@@ -418,7 +418,7 @@ cor_entry_test_scores_sums(entry_test_scores_sums, yr = "23/24")
 ```{r}
 #| label: entry-test-scores-sums-23-24-sig
 #| fig-size: 8
-#| fig-cap: "23/24 Статистически значимые корреляции суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
+#| fig-cap: "23/24 Статистически значимые корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
 
 cor_entry_test_scores_sums(entry_test_scores_sums, yr = "23/24", show.sig = TRUE)
 ```
@@ -438,7 +438,7 @@ cor_entry_test_scores_sums(entry_test_scores_sums, yr = "24/25")
 ```{r}
 #| label: entry-test-scores-sums-24-25-sig
 #| fig-size: 8
-#| fig-cap: "24/25 Статистически значимые корреляции суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
+#| fig-cap: "24/25 Статистически значимые корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
 
 cor_entry_test_scores_sums(entry_test_scores_sums, yr = "24/25", show.sig = TRUE)
 ```
@@ -458,7 +458,7 @@ cor_entry_test_scores_sums(entry_test_scores_sums, yr = "25/26")
 ```{r}
 #| label: entry-test-scores-sums-25-26-sig
 #| fig-size: 8
-#| fig-cap: "25/26 Статистически значимые корреляции суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
+#| fig-cap: "25/26 Статистически значимые корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
 
 cor_entry_test_scores_sums(entry_test_scores_sums, yr = "25/26", show.sig = TRUE)
 ```
@@ -466,8 +466,7 @@ cor_entry_test_scores_sums(entry_test_scores_sums, yr = "25/26", show.sig = TRUE
 :::
 
 
-
-
+<!--
 - **Корреляционная матрица баллов вступительных с оценками диплома**
   - содержание
     - по блокам Математика -- Статистика -- Программирование -- Творческое и баллами диплома
@@ -482,6 +481,213 @@ cor_entry_test_scores_sums(entry_test_scores_sums, yr = "25/26", show.sig = TRUE
     - указать количество наблюдений
   - структура
     - вкладка со всеми корреляциями + вкладка только со значимыми
+-->
+
+
+### Вступительные испытания и оценки диплома
+
+```{r}
+#| label: entry-final-join
+
+courses %>% 
+  select(id, year_ = year, course, full_name) %>% 
+  mutate(year__ = (year_ - 2000),
+         year___ = year__ + 1,
+         .after = year_) %>% 
+  unite(col = "year", year__, year___, sep = "/") %>% 
+  select(-year_) %>% 
+  full_join(
+    final_grades,
+    join_by(id == course_id)
+  ) %>% 
+  rename(course_id = id) %>% 
+  full_join(
+    entry_test_scores_sums,
+    join_by(stud_id == id, year)
+  ) -> entry_final_joined
+```
+
+```{r}
+#| label: entry-final-cor-fun
+#| code-summary: "Функция для визуализации корреляционной матрицы"
+
+cor_entry_test_scores_sums <- function(ds, yr, adj = "BH", show.sig = FALSE) {
+  ds %>% 
+    filter(year == yr) %>% 
+    select(
+      stud_id,
+      course, 
+      score, 
+      en_math = math, 
+      en_stats = stats, 
+      en_prog = prog, 
+      en_clin = clin
+      ) %>% 
+    pivot_wider(
+      names_from = course,
+      values_from = score
+    ) %>% 
+    select(-stud_id) %>% 
+    corr.test(adjust = "BH") -> entry_final_cor
+  
+  entry_final_cor$r %>% 
+      as_tibble(rownames = "itemx") %>% 
+      pivot_longer(
+        cols = -itemx,
+        names_to = "itemy",
+        values_to = "r"
+        ) %>% 
+      full_join(
+        entry_final_cor$p %>% 
+          as_tibble(rownames = "itemx") %>% 
+          pivot_longer(
+            cols = -itemx,
+            names_to = "itemy",
+            values_to = "p"
+            )
+      ) %>% 
+      # mutate(
+      #   across(
+      #     itemx:itemy,
+      #     \(x) x %>% factor(levels = c("math", "stats", "prog", "clin"), ordered = TRUE)
+      #   )
+      # ) %>% 
+      mutate(
+        sig = p < .05
+      ) %>% 
+      {
+        if (show.sig) mutate(., r = ifelse(sig, r, NA)) else .
+      } %>% 
+      ggplot(
+        aes(itemx, itemy, fill = r)
+      ) +
+      geom_tile() +
+      geom_text(
+        aes(label = scales::number(r, accuracy = 0.01)), 
+        size = 4
+        ) +
+      guides(fill = "none") +
+      scale_fill_gradient2(
+        low = "salmon", 
+        high = "royalblue", 
+        mid = "white",
+        na.value = "gray95"
+        ) +
+      labs(
+        x = "", y = "",
+        subtitle = paste0("Год: ", yr)
+        ) +
+      theme(axis.text.x = element_text(angle = 90))
+}
+```
+
+:::{.panel-tabset}
+
+###### 21/22 Все
+
+```{r}
+#| label: entry-final-cor-21-22
+#| fig-size: 8
+#| fig-cap: "21/22 Корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания, творческим заданием и оценками диплома"
+
+cor_entry_test_scores_sums(entry_final_joined, yr = "21/22")
+```
+
+###### 21/22 Значимые
+
+```{r}
+#| label: entry-final-cor-21-22-sig
+#| fig-size: 8
+#| fig-cap: "21/22 Статистически значимые корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания, творческим заданием и оценками диплома"
+
+cor_entry_test_scores_sums(entry_final_joined, yr = "21/22", show.sig = TRUE)
+```
+
+###### 22/23 Все
+
+```{r}
+#| label: entry-final-cor-22-23
+#| fig-size: 8
+#| fig-cap: "22/23 Корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания, творческим заданием и оценками диплома"
+
+cor_entry_test_scores_sums(entry_final_joined, yr = "22/23")
+```
+
+###### 22/23 Значимые
+
+```{r}
+#| label: entry-final-cor-22-23-sig
+#| fig-size: 8
+#| fig-cap: "22/23 Статистически значимые корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания, творческим заданием и оценками диплома"
+
+cor_entry_test_scores_sums(entry_final_joined, yr = "22/23", show.sig = TRUE)
+```
+
+###### 23/24 Все
+
+```{r}
+#| label: entry-final-cor-23-24
+#| fig-size: 8
+#| fig-cap: "23/24 Корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания, творческим заданием и оценками диплома"
+
+cor_entry_test_scores_sums(entry_final_joined, yr = "23/24")
+```
+
+###### 23/24 Значимые
+
+```{r}
+#| label: entry-final-cor-23-24-sig
+#| fig-size: 8
+#| fig-cap: "23/24 Статистически значимые корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания, творческим заданием и оценками диплома"
+
+cor_entry_test_scores_sums(entry_final_joined, yr = "23/24", show.sig = TRUE)
+```
+
+###### 24/25 Все
+
+```{r}
+#| label: entry-final-cor-24-25
+#| fig-size: 8
+#| fig-cap: "24/25 Корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания, творческим заданием и оценками диплома"
+
+cor_entry_test_scores_sums(entry_final_joined, yr = "24/25")
+```
+
+###### 24/25 Значимые
+
+```{r}
+#| label: entry-final-cor-24-25-sig
+#| fig-size: 8
+#| fig-cap: "24/25 Статистически значимые корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания, творческим заданием и оценками диплома"
+
+cor_entry_test_scores_sums(entry_final_joined, yr = "24/25", show.sig = TRUE)
+```
+
+###### 25/26 Все
+
+```{r}
+#| label: entry-final-cor-25-26
+#| fig-size: 8
+#| fig-cap: "25/26 Корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания, творческим заданием и оценками диплома"
+
+cor_entry_test_scores_sums(entry_final_joined, yr = "25/26")
+```
+
+###### 25/26 Значимые
+
+```{r}
+#| label: entry-final-cor-25-26-sig
+#| fig-size: 8
+#| fig-cap: "25/26 Статистически значимые корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания, творческим заданием и оценками диплома"
+
+cor_entry_test_scores_sums(entry_final_joined, yr = "25/26", show.sig = TRUE)
+```
+
+:::
+
+
+
+
 
 - **Вступительные vs выпускник/мероприятия**
   - содержание
