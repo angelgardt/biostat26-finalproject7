@@ -1,10 +1,45 @@
 ---
 title: "Драфт: объединённый EDA"
+toc-depth: 6
 ---
+
+```{r}
+#| label: pkgs
+#| include: false
+
+library(tidyverse)
+library(psych)
+theme_set(theme_bw())
+theme_update(legend.position = "bottom")
+```
+
+```{r}
+#| label: load-data
+#| code-summary: "Загрузка данных"
+
+is_expelled <- read_csv("data/joined/is_expelled.csv")
+cities_status <- read_csv("data/restored_structure_cities_job.csv")
+entry_test_scores <- read_csv("data/joined/entrance/entry_test_scores.csv")
+entry_test_days <- read_csv("data/joined/entrance/entry_test_days.csv")
+entry_summed_scores <- read_csv("data/joined/entrance/entry_summed_scores.csv")
+final_grades <- read_csv("data/joined/final/final_grades.csv")
+courses <- read_csv("data/joined/final/courses.csv")
+homeworks <- read_csv("data/joined/homeworks/hw_grades.csv")
+general_info <- read_csv("data/joined/general_info.csv")
+```
 
 ## Визуализации
 
-> Корреляционные матрицы, кажется, лучно строить через `geom_tile()`, больше управления, чем в `ggcorrplot()`.
+### Вступительные испытания
+
+#### Корреляции баллов вступительных испытаний
+
+##### Баллы тестовой части
+
+<!--
+> Корреляционные матрицы, кажется, лучше строить через `geom_tile()`, больше управления, чем в `ggcorrplot()`.
+
+:::{.callout-note title="Описание графика" appearance="minimal" collapse="true"}
 
 - **Корреляционная матрица баллов по вступительным заданиям**
   - содержание
@@ -17,6 +52,421 @@ title: "Драфт: объединённый EDA"
     - указать количество наблюдений
   - структура
     - вкладка со всеми корреляциями + вкладка только со значимыми
+
+:::
+-->
+
+```{r}
+#| eval: false
+#| include: false
+
+general_info %>% 
+  summarise(
+    n = n(),
+    .by = year
+  )
+```
+
+```{r}
+#| label: entry-test-scores-fix
+
+entry_test_scores %>% pull(q) %>% unique() -> entry_q_lvls
+entry_test_scores %>% 
+  mutate(
+    year = id %>% 
+      str_extract("\\d{2}_\\d{2}") %>% 
+      str_replace("_", "/"),
+    .after = id
+    ) -> entry_test_scores
+```
+
+
+```{r}
+#| label: entry-test-scores-fun
+#| code-summary: "Функция для визуализации корреляционной матрицы"
+
+cor_entry_test_scores <- function(ds, yr, adj = "BH", show.sig = FALSE) {
+  
+  ds %>% 
+    filter(year == yr) %>% 
+    pull(id) %>% 
+    unique() %>% 
+    length() -> n_obs
+  
+  ds %>% 
+  filter(year == yr) %>% 
+  pivot_wider(names_from = q, values_from = score) %>% 
+  select(-id, -year) %>% 
+  corr.test(adjust = adj) -> entry_test_cor
+
+  entry_test_cor$r %>% 
+    as_tibble(rownames = "qx") %>% 
+    pivot_longer(
+      cols = -qx,
+      names_to = "qy",
+      values_to = "r"
+      ) %>% 
+    full_join(
+      entry_test_cor$p %>% 
+        as_tibble(rownames = "qx") %>% 
+        pivot_longer(
+          cols = -qx,
+          names_to = "qy",
+          values_to = "p"
+          )
+    ) %>% 
+    mutate(
+      across(
+        qx:qy,
+        \(x) x %>% factor(levels = entry_q_lvls, ordered = TRUE)
+      )
+    ) %>% 
+    mutate(
+      sig = p < .05
+    ) %>% 
+    {
+      if (show.sig) mutate(., r = ifelse(sig, r, NA)) else .
+    } %>% 
+    ggplot(
+      aes(qx, qy, fill = r)
+    ) +
+    geom_tile() +
+    geom_text(
+      aes(label = scales::number(r, accuracy = 0.01)), 
+      size = 2
+      ) +
+    guides(fill = "none") +
+    scale_fill_gradient2(
+      low = "salmon", 
+      high = "royalblue", 
+      mid = "white",
+      na.value = "gray95"
+      ) +
+    labs(
+      x = "", y = "",
+      subtitle = paste0("Год: ", yr, ", n = ", n_obs)
+      ) +
+    theme(axis.text.x = element_text(angle = 90))
+}
+```
+
+:::{.panel-tabset}
+
+###### 21/22 Все
+
+```{r}
+#| label: entry-test-scores-21-22
+#| fig-size: 8
+#| fig-cap: "21/22 Корреляции между заданиями тестовой части вступительного испытания"
+
+cor_entry_test_scores(entry_test_scores, yr = "21/22")
+```
+
+###### 21/22 Значимые
+
+```{r}
+#| label: entry-test-scores-21-22-sig
+#| fig-size: 8
+#| fig-cap: "21/22 Статистически значимые корреляции между заданиями тестовой части вступительного испытания"
+
+cor_entry_test_scores(entry_test_scores, yr = "21/22", show.sig = TRUE)
+```
+
+###### 22/23 Все
+
+```{r}
+#| label: entry-test-scores-22-23
+#| fig-size: 8
+#| fig-cap: "22/23 Корреляции между заданиями тестовой части вступительного испытания"
+
+cor_entry_test_scores(entry_test_scores, yr = "22/23")
+```
+
+###### 22/23 Значимые
+
+```{r}
+#| label: entry-test-scores-22-23-sig
+#| fig-size: 8
+#| fig-cap: "22/23 Статистически значимые корреляции между заданиями тестовой части вступительного испытания"
+
+cor_entry_test_scores(entry_test_scores, yr = "22/23", show.sig = TRUE)
+```
+
+###### 23/24 Все
+
+```{r}
+#| label: entry-test-scores-23-24
+#| fig-size: 8
+#| fig-cap: "23/24 Корреляции между заданиями тестовой части вступительного испытания"
+
+cor_entry_test_scores(entry_test_scores, yr = "23/24")
+```
+
+###### 23/24 Значимые
+
+```{r}
+#| label: entry-test-scores-23-24-sig
+#| fig-size: 8
+#| fig-cap: "23/24 Статистически значимые корреляции между заданиями тестовой части вступительного испытания"
+
+cor_entry_test_scores(entry_test_scores, yr = "23/24", show.sig = TRUE)
+```
+
+###### 24/25 Все
+
+```{r}
+#| label: entry-test-scores-24-25
+#| fig-size: 8
+#| fig-cap: "24/25 Корреляции между заданиями тестовой части вступительного испытания"
+
+cor_entry_test_scores(entry_test_scores, yr = "24/25")
+```
+
+###### 24/25 Значимые
+
+```{r}
+#| label: entry-test-scores-24-25-sig
+#| fig-size: 8
+#| fig-cap: "24/25 Статистически значимые корреляции между заданиями тестовой части вступительного испытания"
+
+cor_entry_test_scores(entry_test_scores, yr = "24/25", show.sig = TRUE)
+```
+
+###### 25/26 Все
+
+```{r}
+#| label: entry-test-scores-25-26
+#| fig-size: 8
+#| fig-cap: "25/26 Корреляции между заданиями тестовой части вступительного испытания"
+
+cor_entry_test_scores(entry_test_scores, yr = "25/26")
+```
+
+###### 25/26 Значимые
+
+```{r}
+#| label: entry-test-scores-25-26-sig
+#| fig-size: 8
+#| fig-cap: "25/26 Статистически значимые корреляции между заданиями тестовой части вступительного испытания"
+
+cor_entry_test_scores(entry_test_scores, yr = "25/26", show.sig = TRUE)
+```
+
+:::
+
+
+##### Суммарные баллы по блокам и творческое задание
+
+:::{.callout-important #imp-tz title="Особенности творческого задания разных лет"}
+
+Творческое задание различалось от года к году. Ниже описаны особенности задания в каждом из наборов.
+
+- **2021/2022**
+  - TBA
+- **2022/2023**
+  - TBA
+- **2023/2024**
+  - TBA
+- **2024/2025**
+  - TBA
+- **2025/2026**
+  - TBA
+
+:::
+
+```{r}
+#| label: entry-test-scores-sums
+#| code-summary: "Расчет суммарных баллов"
+
+entry_test_scores %>% 
+  mutate(category = str_extract(q, "[a-z]+")) %>% 
+  summarise(
+    sum_score = sum(score),
+    .by = c(id, category, year)
+  ) %>% 
+  pivot_wider(names_from = category, values_from = sum_score) %>% 
+  left_join(
+    entry_summed_scores %>% 
+      select(id, clin)
+  ) -> entry_test_scores_sums
+```
+
+
+```{r}
+#| label: entry-test-scores-sums-fun
+#| code-summary: "Функция для визуализации корреляционной матрицы"
+
+cor_entry_test_scores_sums <- function(ds, yr, adj = "BH", show.sig = FALSE) {
+  
+  ds %>% 
+    filter(year == yr) %>% 
+    pull(id) %>% 
+    unique() %>% 
+    length() -> n_obs
+  
+  ds %>% 
+  filter(year == yr) %>% 
+  # pivot_wider(names_from = q, values_from = score) %>% 
+  select(-id, -year) %>% 
+  corr.test(adjust = adj) -> entry_test_cor
+
+  entry_test_cor$r %>% 
+    as_tibble(rownames = "itemx") %>% 
+    pivot_longer(
+      cols = -itemx,
+      names_to = "itemy",
+      values_to = "r"
+      ) %>% 
+    full_join(
+      entry_test_cor$p %>% 
+        as_tibble(rownames = "itemx") %>% 
+        pivot_longer(
+          cols = -itemx,
+          names_to = "itemy",
+          values_to = "p"
+          )
+    ) %>% 
+    mutate(
+      across(
+        itemx:itemy,
+        \(x) x %>% factor(levels = c("math", "stats", "prog", "clin"), ordered = TRUE)
+      )
+    ) %>% 
+    mutate(
+      sig = p < .05
+    ) %>% 
+    {
+      if (show.sig) mutate(., r = ifelse(sig, r, NA)) else .
+    } %>% 
+    ggplot(
+      aes(itemx, itemy, fill = r)
+    ) +
+    geom_tile() +
+    geom_text(
+      aes(label = scales::number(r, accuracy = 0.01)), 
+      size = 4
+      ) +
+    guides(fill = "none") +
+    scale_fill_gradient2(
+      low = "salmon", 
+      high = "royalblue", 
+      mid = "white",
+      na.value = "gray95"
+      ) +
+    labs(
+      x = "", y = "",
+      subtitle = paste0("Год: ", yr, ", n = ", n_obs)
+      ) +
+    theme(axis.text.x = element_text(angle = 90))
+}
+```
+
+:::{.panel-tabset}
+
+###### 21/22 Все
+
+```{r}
+#| label: entry-test-scores-sums-21-22
+#| fig-size: 8
+#| fig-cap: "21/22 Корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
+
+cor_entry_test_scores_sums(entry_test_scores_sums, yr = "21/22")
+```
+
+###### 21/22 Значимые
+
+```{r}
+#| label: entry-test-scores-sums-21-22-sig
+#| fig-size: 8
+#| fig-cap: "21/22 Статистически значимые корреляции суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
+
+cor_entry_test_scores_sums(entry_test_scores_sums, yr = "21/22", show.sig = TRUE)
+```
+
+###### 22/23 Все
+
+```{r}
+#| label: entry-test-scores-sums-22-23
+#| fig-size: 8
+#| fig-cap: "22/23 Корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
+
+cor_entry_test_scores_sums(entry_test_scores_sums, yr = "22/23")
+```
+
+###### 22/23 Значимые
+
+```{r}
+#| label: entry-test-scores-sums-22-23-sig
+#| fig-size: 8
+#| fig-cap: "22/23 Статистически значимые корреляции суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
+
+cor_entry_test_scores_sums(entry_test_scores_sums, yr = "22/23", show.sig = TRUE)
+```
+
+###### 23/24 Все
+
+```{r}
+#| label: entry-test-scores-sums-23-24
+#| fig-size: 8
+#| fig-cap: "23/24 Корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
+
+cor_entry_test_scores_sums(entry_test_scores_sums, yr = "23/24")
+```
+
+###### 23/24 Значимые
+
+```{r}
+#| label: entry-test-scores-sums-23-24-sig
+#| fig-size: 8
+#| fig-cap: "23/24 Статистически значимые корреляции суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
+
+cor_entry_test_scores_sums(entry_test_scores_sums, yr = "23/24", show.sig = TRUE)
+```
+
+###### 24/25 Все
+
+```{r}
+#| label: entry-test-scores-sums-24-25
+#| fig-size: 8
+#| fig-cap: "24/25 Корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
+
+cor_entry_test_scores_sums(entry_test_scores_sums, yr = "24/25")
+```
+
+###### 24/25 Значимые
+
+```{r}
+#| label: entry-test-scores-sums-24-25-sig
+#| fig-size: 8
+#| fig-cap: "24/25 Статистически значимые корреляции суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
+
+cor_entry_test_scores_sums(entry_test_scores_sums, yr = "24/25", show.sig = TRUE)
+```
+
+###### 25/26 Все
+
+```{r}
+#| label: entry-test-scores-sums-25-26
+#| fig-size: 8
+#| fig-cap: "25/26 Корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
+
+cor_entry_test_scores_sums(entry_test_scores_sums, yr = "25/26")
+```
+
+###### 25/26 Значимые
+
+```{r}
+#| label: entry-test-scores-sums-25-26-sig
+#| fig-size: 8
+#| fig-cap: "25/26 Статистически значимые корреляции суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
+
+cor_entry_test_scores_sums(entry_test_scores_sums, yr = "25/26", show.sig = TRUE)
+```
+
+:::
+
+
+
 
 - **Корреляционная матрица баллов вступительных с оценками диплома**
   - содержание
