@@ -484,6 +484,148 @@ cor_entry_test_scores_sums(entry_test_scores_sums, yr = "25/26", show.sig = TRUE
 -->
 
 
+### Вступительные испытания и принадлежность к ИБ
+
+<!--
+- **Вступительные vs выпускник/мероприятия**
+  - содержание
+    - по блокам Математика -- Статистика -- Программирование -- Творческое
+    - сослаться на особенности творческого
+    - корреляционные матрицы / распределения (боксплоты с наблюдениями) --- можно и то, и другое во вкладках
+  - расчёты
+    - бисериальная
+    - значимость с поправкой Бенжамини
+    - указать количество наблюдений
+  - структура
+    - вкладка со всеми корреляциями + вкладка только со значимыми + боксплоты
+-->
+
+```{r}
+general_info %>% 
+  select(id, is_ib_alumni) %>% 
+  full_join(is_expelled) %>% 
+  full_join(
+    entry_test_scores_sums
+  ) %>%
+  full_join(
+    entry_test_scores %>% 
+  mutate(category = str_extract(q, "[a-z]+")) %>% 
+  summarize(
+    max_score = n(),
+    .by = c(year, category, id)
+  ) %>% 
+  filter(str_detect(id, "-001$")) %>% 
+  select(-id) %>% 
+  pivot_wider(
+    names_from = category, 
+    names_prefix = "max_", 
+    values_from = max_score)
+  ) %>% 
+  full_join(
+    entry_summed_scores %>% 
+      select(-clin),
+    join_by(id)
+  ) %>% 
+  mutate(
+    math_p = math / max_math,
+    stats_p = stats / max_stats,
+    prog_p = prog / max_prog,
+    test_p = test_score / test_max,
+    clin_p = clin / clin_max
+  ) -> gen_info_entry_expelled
+```
+
+```{r}
+gen_info_entry_expelled %>% 
+  summarise(
+    n = n(),
+    .by = c(is_ib_alumni, year)
+  ) %>% 
+  pivot_wider(
+    names_from = year,
+    values_from = n
+  ) %>% 
+  knitr::kable()
+```
+
+
+
+```{r}
+#| fig-cap: "Доля балла от максимального по вступительным vs является ли выпускником ИБ"
+#| fig-height: 6
+
+gen_info_entry_expelled %>% 
+  filter(!is.na(year)) %>% 
+  pivot_longer(cols = c(math_p, stats_p, prog_p, test_p, clin_p)) %>% 
+  ggplot(
+    aes(name, value, color = is_ib_alumni)
+    ) +
+  geom_boxplot(outliers = FALSE) +
+  geom_point(
+    alpha = .3,
+    position = position_jitterdodge(
+    jitter.width = 0.3,
+    jitter.height = 0,
+    # dodge.width = 0.5
+  )) +
+  facet_wrap(~ year, scales = "free") +
+  labs(caption = "доля балла от максимального")
+```
+
+
+
+
+
+
+### Вступительные испытания и отчисление
+
+<!--
+- **Вступительные и отчисленные**
+  - содержание
+    - по блокам Математика -- Статистика -- Программирование -- Творческое
+    - сослаться на особенности творческого
+    - корреляционные матрицы / распределения (боксплоты с наблюдениями) --- можно и то, и другое во вкладках
+  - расчёты
+    - бисериальная
+    - значимость с поправкой Бенжамини
+    - указать количество наблюдений
+  - структура
+    - вкладка со всеми корреляциями + вкладка только со значимыми + боксплоты
+-->
+
+```{r}
+gen_info_entry_expelled %>% 
+  summarise(
+    n = n(),
+    .by = c(expelled, year)
+  ) %>% 
+  pivot_wider(
+    names_from = year,
+    values_from = n
+  ) %>% 
+  knitr::kable()
+```
+
+```{r}
+gen_info_entry_expelled %>% 
+  filter(!is.na(year)) %>% 
+  pivot_longer(cols = c(math_p, stats_p, prog_p, test_p, clin_p)) %>% 
+  ggplot(
+    aes(name, value, color = expelled)
+    ) +
+  geom_boxplot(outliers = FALSE) +
+  geom_point(
+    alpha = .3,
+    position = position_jitterdodge(
+    jitter.width = 0.3,
+    jitter.height = 0,
+    # dodge.width = 0.5
+  )) +
+  facet_wrap(~ year, scales = "free") +
+  labs(caption = "доля балла от максимального")
+```
+
+
 ### Вступительные испытания и оценки диплома
 
 ```{r}
@@ -687,31 +829,6 @@ cor_entry_test_scores_sums(entry_final_joined, yr = "25/26", show.sig = TRUE)
 
 
 
-
-
-- **Вступительные vs выпускник/мероприятия**
-  - содержание
-    - по блокам Математика -- Статистика -- Программирование -- Творческое
-    - сослаться на особенности творческого
-    - корреляционные матрицы / распределения (боксплоты с наблюдениями) --- можно и то, и другое во вкладках
-  - расчёты
-    - бисериальная
-    - значимость с поправкой Бенжамини
-    - указать количество наблюдений
-  - структура
-    - вкладка со всеми корреляциями + вкладка только со значимыми + боксплоты
-
-- **Вступительные и отчисленные**
-  - содержание
-    - по блокам Математика -- Статистика -- Программирование -- Творческое
-    - сослаться на особенности творческого
-    - корреляционные матрицы / распределения (боксплоты с наблюдениями) --- можно и то, и другое во вкладках
-  - расчёты
-    - бисериальная
-    - значимость с поправкой Бенжамини
-    - указать количество наблюдений
-  - структура
-    - вкладка со всеми корреляциями + вкладка только со значимыми + боксплоты
 
 - **Линейный график (lineplot) успеваемости с указанием отчисленных**
   - содержание
