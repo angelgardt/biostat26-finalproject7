@@ -30,6 +30,13 @@ website:
     - section: "Data-joining"
       contents: 
         - data_joining.qmd
+
+code-fold: true
+code-summary: "Код"
+
+execute: 
+  warning: false
+
 format:
   html:
     html:
