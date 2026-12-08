@@ -1,0 +1,135 @@
+---
+title: "DAG драфт"
+lang: ru-RU
+format:
+  html:
+    toc: true
+    embed-resources: true
+editor: source
+---
+
+
+```{r}
+#| label: fig-dag-stepik-covariates
+#| fig-cap: "DAG"
+#| fig-width: 12
+#| fig-height: 12
+#| message: false
+
+library(dagitty)
+library(ggdag)
+library(tidyverse)
+
+dag <- dagitty('dag {
+  education_profile
+  role_group
+  is_ib_alumni
+  prior_ib_events
+  r_experience
+  data_analysis_experience
+  concrete_goal
+  work_and_study
+  preparation [latent]
+  available_time [latent]
+
+  intro_total_test [exposure]
+  is_expelled [outcome]
+  below_82 [outcome]
+
+  education_profile -> role_group
+  education_profile -> r_experience
+  education_profile -> data_analysis_experience
+
+  role_group -> data_analysis_experience
+  role_group -> concrete_goal
+  role_group -> available_time
+
+  is_ib_alumni -> preparation
+  prior_ib_events -> preparation
+  r_experience -> preparation
+  data_analysis_experience -> preparation
+
+  work_and_study -> available_time
+
+  preparation -> intro_total_test
+  preparation -> below_82
+  preparation -> is_expelled
+
+  concrete_goal -> is_expelled
+  available_time -> is_expelled
+  available_time -> below_82
+
+  intro_total_test -> is_expelled
+  intro_total_test -> below_82
+}')
+
+node_order <- c(
+  "intro_total_test",
+  "below_82",
+  "is_expelled",
+  "concrete_goal",
+  "available_time",
+  "work_and_study",
+  "role_group",
+  "education_profile",
+  "data_analysis_experience",
+  "r_experience",
+  "is_ib_alumni",
+  "prior_ib_events",
+  "preparation"
+)
+
+angle <- pi / 2 - 2 * pi * (seq_along(node_order) - 1) / length(node_order)
+
+coordinates(dag) <- list(
+  x = setNames(cos(angle), node_order),
+  y = setNames(sin(angle), node_order)
+)
+
+labels <- c(
+  intro_total_test         = "Суммарный\nбалл Stepik",
+  below_82                 = "Средний балл\n< 82",
+  is_expelled              = "Отчисление",
+  concrete_goal            = "Конкретная\nцель обучения",
+  available_time           = "Время на\nобучение",
+  work_and_study           = "Совмещение\nработы и учёбы",
+  role_group               = "Род\nдеятельности",
+  education_profile        = "Профиль\nбазового\nобразования",
+  data_analysis_experience = "Опыт анализа\nреальных данных",
+  r_experience             = "Опыт работы\nв R",
+  is_ib_alumni             = "Студент или\nвыпускник ИБ",
+  prior_ib_events          = "Мероприятия\nИБ",
+  preparation              = "Исходная\nподготовка"
+)
+
+dag_tidy <- tidy_dagitty(dag) |>
+  mutate(
+    label = unname(labels[name]),
+    status = case_when(
+      name == "intro_total_test" ~ "Воздействие",
+      name %in% c("is_expelled", "below_82") ~ "Исход",
+      name %in% c("preparation", "available_time") ~ "Скрытый фактор",
+      .default = "Признак анкеты"
+    )
+  )
+
+ggplot(dag_tidy, aes(x = x, y = y, xend = xend, yend = yend)) +
+  geom_dag_edges(edge_colour = "grey55", edge_width = 0.4) +
+  geom_dag_point(aes(colour = status), size = 27) +
+  geom_dag_text(aes(label = label), colour = "black", size = 3.1) +
+  scale_colour_manual(
+    name = NULL,
+    values = c(
+      "Воздействие"   = "#F4B183",
+      "Исход"         = "#9DC3E6",
+      "Признак анкеты" = "#E5E5E5",
+      "Скрытый фактор" = "#CBBCE3"
+    ),
+    breaks = c("Воздействие", "Исход", "Признак анкеты", "Скрытый фактор")
+  ) +
+  scale_x_continuous(limits = c(-1.22, 1.22)) +
+  scale_y_continuous(limits = c(-1.22, 1.22)) +
+  coord_fixed() +
+  theme_dag() +
+  theme(legend.position = "bottom")
+```
