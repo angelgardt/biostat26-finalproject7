@@ -120,14 +120,18 @@ sex_age_files <- sprintf(
 )
 
 read_three_cols <- function(path) {
-  df <- read_excel(path, sheet = 1, 
-                   col_names = FALSE, .name_repair = "minimal",
-                   skip = 1)   # если в файле есть строка заголовка
+  df <- read_excel(
+    path,
+    sheet = 1,
+    col_names = FALSE,
+    .name_repair = "minimal",
+    skip = 1
+  ) # если в файле есть строка заголовка
   names(df) <- c("name", "sex", "age")
   df
 }
 
-sex_age_table <-map(sex_age_files, read_three_cols) |> bind_rows()
+sex_age_table <- map(sex_age_files, read_three_cols) |> bind_rows()
 
 sex_age_table |> sample_frac(0.02)
 ```
@@ -135,7 +139,7 @@ sex_age_table |> sample_frac(0.02)
 ```{r}
 general_info <- name_year_city_work_table |>
   left_join(is_alumini_table, by = "id") |>
-left_join(sex_age_table, by="name")
+  left_join(sex_age_table, by = "name")
 
 general_info |> sample_frac(0.02)
 ```
@@ -951,6 +955,7 @@ read_one <- function(course, sheet, cols, max_vals, filename) {
             .x == "Done" ~ 1,
             .x == "Сдано" ~ 1,
             .x == "Зачёт" ~ 1,
+            .x == "Зачет" ~ 1,
             .x == "Не сдано" ~ NA_real_,
             .x == "не сдано" ~ NA_real_,
             .x %in% c("A", "А") ~ 5,
