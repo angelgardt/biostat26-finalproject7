@@ -4367,14 +4367,12 @@ vertical-align: -.125em;
   <li><a href="#извлечение-данных-1" id="toc-извлечение-данных-1" class="nav-link" data-scroll-target="#извлечение-данных-1">Извлечение данных</a></li>
   <li><a href="#краткое-описание-2" id="toc-краткое-описание-2" class="nav-link" data-scroll-target="#краткое-описание-2">Краткое описание</a></li>
   </ul></li>
-  <li><a href="#дз" id="toc-дз" class="nav-link" data-scroll-target="#дз">4. ДЗ</a>
-  <ul class="collapse">
-  <li><a href="#итоговые-оценки-для-2022" id="toc-итоговые-оценки-для-2022" class="nav-link" data-scroll-target="#итоговые-оценки-для-2022">Итоговые оценки для 2022</a></li>
-  </ul></li>
+  <li><a href="#дз" id="toc-дз" class="nav-link" data-scroll-target="#дз">4. ДЗ</a></li>
   <li><a href="#отчисление" id="toc-отчисление" class="nav-link" data-scroll-target="#отчисление">5. Отчисление</a>
   <ul class="collapse">
   <li><a href="#краткое-описание-таблиц" id="toc-краткое-описание-таблиц" class="nav-link" data-scroll-target="#краткое-описание-таблиц">Краткое описание таблиц</a></li>
   </ul></li>
+  <li><a href="#итоговые-оценки-для-2022" id="toc-итоговые-оценки-для-2022" class="nav-link" data-scroll-target="#итоговые-оценки-для-2022">Итоговые оценки для 2022</a></li>
   </ul>
 </nav>
     </div>
@@ -4473,9 +4471,9 @@ vertical-align: -.125em;
 <pre><code># A tibble: 3 × 7
   id          name              year state city  job_general_cat clin_background
   &lt;chr&gt;       &lt;chr&gt;            &lt;int&gt; &lt;chr&gt; &lt;chr&gt; &lt;chr&gt;           &lt;lgl&gt;          
-1 2023_24-005 Малиновый Колок…  2023 Росс… Моск… академия (наук… FALSE          
-2 2021_22-010 Жемчужный Ирис    2021 Росс… Санк… врачи           FALSE          
-3 2023_24-019 Медовый Лучик     2023 Росс… Моск… госучреждения   FALSE          </code></pre>
+1 2023_24-001 Жемчужный Росток  2023 Росс… Санк… госучреждения   FALSE          
+2 2021_22-021 Лавандовый Жемч…  2021 Росс… Санк… госучреждения   FALSE          
+3 2022_23-014 Лазурный Ландыш   2022 Росс… Моск… студенты        FALSE          </code></pre>
 </div>
 </div>
 <div class="cell">
@@ -4526,9 +4524,9 @@ vertical-align: -.125em;
 <pre><code># A tibble: 3 × 2
   id          is_ib_alumni
   &lt;chr&gt;       &lt;lgl&gt;       
-1 2021_22-002 FALSE       
-2 2025_26-025 FALSE       
-3 2023_24-001 FALSE       </code></pre>
+1 2022_23-016 FALSE       
+2 2024_25-033 FALSE       
+3 2022_23-013 FALSE       </code></pre>
 </div>
 </div>
 <div class="cell">
@@ -4560,11 +4558,11 @@ vertical-align: -.125em;
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 3 × 3
-  name             sex       age
-  &lt;chr&gt;            &lt;chr&gt;   &lt;dbl&gt;
-1 Ванильный Цветок Женский    40
-2 Звёздный Ирис    Женский    NA
-3 Утренний Ручеёк  Мужской    34</code></pre>
+  name               sex       age
+  &lt;chr&gt;              &lt;chr&gt;   &lt;dbl&gt;
+1 Малиновый Жемчуг   Мужской    26
+2 Жемчужный Кристалл Мужской    26
+3 Янтарный Ирис      Женский    30</code></pre>
 </div>
 </div>
 <div class="cell">
@@ -4580,9 +4578,9 @@ vertical-align: -.125em;
 <pre><code># A tibble: 3 × 10
   id        name   year state city  job_general_cat clin_background is_ib_alumni
   &lt;chr&gt;     &lt;chr&gt; &lt;int&gt; &lt;chr&gt; &lt;chr&gt; &lt;chr&gt;           &lt;lgl&gt;           &lt;lgl&gt;       
-1 2023_24-… Утре…  2023 Росс… Санк… индустрия       FALSE           TRUE        
-2 2022_23-… Мятн…  2022 Росс… Моск… индустрия       FALSE           FALSE       
-3 2025_26-… Вани…  2025 Росс… Моск… &lt;NA&gt;            FALSE           FALSE       
+1 2025_26-… Лава…  2025 Росс… Санк… индустрия       FALSE           FALSE       
+2 2023_24-… Вани…  2023 Росс… Санк… студенты        FALSE           FALSE       
+3 2024_25-… Раду…  2024 Росс… Санк… &lt;NA&gt;            FALSE           FALSE       
 # ℹ 2 more variables: sex &lt;chr&gt;, age &lt;dbl&gt;</code></pre>
 </div>
 </div>
@@ -5386,12 +5384,12 @@ vertical-align: -.125em;
 <pre><code># A tibble: 6 × 4
   stud_id     course_id score max_score
   &lt;chr&gt;           &lt;int&gt; &lt;dbl&gt;     &lt;dbl&gt;
-1 2025_26-013        54     4         5
-2 2024_25-032        32     5         5
-3 2023_24-009        25     1         1
-4 2024_25-027        38     1         1
-5 2025_26-017        53     1         1
-6 2024_25-034        38    NA         1</code></pre>
+1 2025_26-015        54   3           5
+2 2024_25-018        35   5           5
+3 2025_26-002        55   5           5
+4 2024_25-028        38  NA           1
+5 2024_25-018        33   5           5
+6 2021_22-006         8  96.7       100</code></pre>
 </div>
 </div>
 <ul>
@@ -5744,9 +5742,9 @@ vertical-align: -.125em;
 <pre><code># A tibble: 3 × 6
   stud_id     course_id hw_raw              hw_num score max_score
   &lt;chr&gt;           &lt;int&gt; &lt;chr&gt;                &lt;int&gt; &lt;dbl&gt;     &lt;dbl&gt;
-1 2025_26-008        47 ДЗ3 ДЛ – 4 дек           3   100       100
-2 2025_26-017        46 ДЗ №1, ДЛ – 12 окт       1   100       100
-3 2024_25-022        35 ДЗ №1, ДЛ–3 ноябр_1      2    92       100</code></pre>
+1 2025_26-028        44 ТВ, ДЗ2, ДЛ – 5 окт      2   125       100
+2 2023_24-010        23 HW1                      1    95       100
+3 2024_25-033        31 ДЗ №1, ДЛ–17 сент        1    NA       100</code></pre>
 </div>
 </div>
 <div class="cell">
@@ -5789,87 +5787,61 @@ vertical-align: -.125em;
 <li>medical_data есть и в ebm, и отдельно (в аттестате только ebm)</li>
 </ul></li>
 </ul>
-<section id="итоговые-оценки-для-2022" class="level2">
-<h2 class="anchored" data-anchor-id="итоговые-оценки-для-2022">Итоговые оценки для 2022</h2>
-<p>Суррогат из оценок</p>
-<div class="cell">
-<details class="code-fold">
-<summary>Код</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a>final_grades_22 <span class="ot">&lt;-</span> hw_22 <span class="sc">|&gt;</span></span>
-<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">score_pct =</span> score <span class="sc">/</span> max_score <span class="sc">*</span> <span class="dv">100</span>) <span class="sc">|&gt;</span></span>
-<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(stud_id, course_id) <span class="sc">|&gt;</span></span>
-<span id="cb43-4"><a href="#cb43-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
-<span id="cb43-5"><a href="#cb43-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">score =</span> <span class="fu">mean</span>(score_pct, <span class="at">na.rm =</span> F),</span>
-<span id="cb43-6"><a href="#cb43-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">.groups =</span> <span class="st">&quot;drop&quot;</span></span>
-<span id="cb43-7"><a href="#cb43-7" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
-<span id="cb43-8"><a href="#cb43-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb43-9"><a href="#cb43-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">max_score =</span> <span class="dv">100</span></span>
-<span id="cb43-10"><a href="#cb43-10" aria-hidden="true" tabindex="-1"></a>  )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-</div>
-<div class="cell">
-<details class="code-fold">
-<summary>Код</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a>final_grades_22 <span class="sc">|&gt;</span></span>
-<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write.csv</span>(<span class="st">&quot;data/joined/final/22_tmp_final_grades.csv&quot;</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-</div>
-</section>
 </section>
 <section id="отчисление" class="level1">
 <h1>5. Отчисление</h1>
 <div class="cell">
 <details class="code-fold">
 <summary>Код</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb45"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a>start_years <span class="ot">&lt;-</span> <span class="dv">2021</span><span class="sc">:</span><span class="dv">2025</span></span>
-<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a>years <span class="ot">&lt;-</span> <span class="fu">sprintf</span>(<span class="st">&quot;%d_%02d&quot;</span>, start_years, (start_years <span class="sc">+</span> <span class="dv">1</span>) <span class="sc">%%</span> <span class="dv">100</span>)</span>
-<span id="cb45-3"><a href="#cb45-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb45-4"><a href="#cb45-4" aria-hidden="true" tabindex="-1"></a>expelled_files <span class="ot">&lt;-</span> <span class="fu">sprintf</span>(</span>
-<span id="cb45-5"><a href="#cb45-5" aria-hidden="true" tabindex="-1"></a>  <span class="st">&quot;harmonized_data_short/%s/01_Общие_сведения.xlsx&quot;</span>,</span>
-<span id="cb45-6"><a href="#cb45-6" aria-hidden="true" tabindex="-1"></a>  years</span>
-<span id="cb45-7"><a href="#cb45-7" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb45-8"><a href="#cb45-8" aria-hidden="true" tabindex="-1"></a>expelled_files[<span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="st">&quot;harmonized_data_short/2021_22/02_Успеваемость.xlsx&quot;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a>start_years <span class="ot">&lt;-</span> <span class="dv">2021</span><span class="sc">:</span><span class="dv">2025</span></span>
+<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>years <span class="ot">&lt;-</span> <span class="fu">sprintf</span>(<span class="st">&quot;%d_%02d&quot;</span>, start_years, (start_years <span class="sc">+</span> <span class="dv">1</span>) <span class="sc">%%</span> <span class="dv">100</span>)</span>
+<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-4"><a href="#cb43-4" aria-hidden="true" tabindex="-1"></a>expelled_files <span class="ot">&lt;-</span> <span class="fu">sprintf</span>(</span>
+<span id="cb43-5"><a href="#cb43-5" aria-hidden="true" tabindex="-1"></a>  <span class="st">&quot;harmonized_data_short/%s/01_Общие_сведения.xlsx&quot;</span>,</span>
+<span id="cb43-6"><a href="#cb43-6" aria-hidden="true" tabindex="-1"></a>  years</span>
+<span id="cb43-7"><a href="#cb43-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb43-8"><a href="#cb43-8" aria-hidden="true" tabindex="-1"></a>expelled_files[<span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="st">&quot;harmonized_data_short/2021_22/02_Успеваемость.xlsx&quot;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
 <details class="code-fold">
 <summary>Код</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb46"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a>df_21 <span class="ot">&lt;-</span> <span class="fu">read.xlsx</span>(</span>
-<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a>  expelled_files[<span class="dv">1</span>],</span>
-<span id="cb46-3"><a href="#cb46-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">sheet =</span> <span class="dv">3</span>,</span>
-<span id="cb46-4"><a href="#cb46-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">cols =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">12</span>),</span>
-<span id="cb46-5"><a href="#cb46-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">sep.names =</span> <span class="st">&quot; &quot;</span></span>
-<span id="cb46-6"><a href="#cb46-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb46-7"><a href="#cb46-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-8"><a href="#cb46-8" aria-hidden="true" tabindex="-1"></a>expelled_21 <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
-<span id="cb46-9"><a href="#cb46-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">id =</span> df_21[[<span class="dv">1</span>]],</span>
-<span id="cb46-10"><a href="#cb46-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">expelled =</span> <span class="fu">case_when</span>(</span>
-<span id="cb46-11"><a href="#cb46-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">str_detect</span>(df_21[[<span class="dv">2</span>]], <span class="st">&quot;Диплом&quot;</span>) <span class="sc">~</span> F,</span>
-<span id="cb46-12"><a href="#cb46-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">startsWith</span>(df_21[[<span class="dv">2</span>]], <span class="st">&quot;Справка&quot;</span>) <span class="sc">~</span> T,</span>
-<span id="cb46-13"><a href="#cb46-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">.default =</span> T <span class="co"># NA</span></span>
-<span id="cb46-14"><a href="#cb46-14" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb46-15"><a href="#cb46-15" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a>df_21 <span class="ot">&lt;-</span> <span class="fu">read.xlsx</span>(</span>
+<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>  expelled_files[<span class="dv">1</span>],</span>
+<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">sheet =</span> <span class="dv">3</span>,</span>
+<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">cols =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">12</span>),</span>
+<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">sep.names =</span> <span class="st">&quot; &quot;</span></span>
+<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb44-7"><a href="#cb44-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb44-8"><a href="#cb44-8" aria-hidden="true" tabindex="-1"></a>expelled_21 <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
+<span id="cb44-9"><a href="#cb44-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">id =</span> df_21[[<span class="dv">1</span>]],</span>
+<span id="cb44-10"><a href="#cb44-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">expelled =</span> <span class="fu">case_when</span>(</span>
+<span id="cb44-11"><a href="#cb44-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">str_detect</span>(df_21[[<span class="dv">2</span>]], <span class="st">&quot;Диплом&quot;</span>) <span class="sc">~</span> F,</span>
+<span id="cb44-12"><a href="#cb44-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">startsWith</span>(df_21[[<span class="dv">2</span>]], <span class="st">&quot;Справка&quot;</span>) <span class="sc">~</span> T,</span>
+<span id="cb44-13"><a href="#cb44-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">.default =</span> T <span class="co"># NA</span></span>
+<span id="cb44-14"><a href="#cb44-14" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb44-15"><a href="#cb44-15" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
 <details class="code-fold">
 <summary>Код</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb47"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a>expelled <span class="ot">&lt;-</span> <span class="fu">map_dfr</span>(expelled_files[<span class="sc">-</span><span class="dv">1</span>], <span class="cf">function</span>(f) {</span>
-<span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a>  df <span class="ot">&lt;-</span> <span class="fu">read.xlsx</span>(f, <span class="at">sheet =</span> <span class="st">&quot;Отчисленные&quot;</span>, <span class="at">colNames =</span> <span class="cn">TRUE</span>, <span class="at">sep.names =</span> <span class="st">&quot; &quot;</span>)</span>
-<span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(</span>
-<span id="cb47-4"><a href="#cb47-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">id =</span> df[[<span class="dv">1</span>]],</span>
-<span id="cb47-5"><a href="#cb47-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">expelled =</span> <span class="fu">coalesce</span>(df[[<span class="dv">3</span>]] <span class="sc">==</span> <span class="st">&quot;Да&quot;</span>, <span class="cn">FALSE</span>)</span>
-<span id="cb47-6"><a href="#cb47-6" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb47-7"><a href="#cb47-7" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb47-8"><a href="#cb47-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb47-9"><a href="#cb47-9" aria-hidden="true" tabindex="-1"></a>all_expelled <span class="ot">&lt;-</span> expelled_21 <span class="sc">|&gt;</span> <span class="fu">bind_rows</span>(expelled)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb45"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a>expelled <span class="ot">&lt;-</span> <span class="fu">map_dfr</span>(expelled_files[<span class="sc">-</span><span class="dv">1</span>], <span class="cf">function</span>(f) {</span>
+<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a>  df <span class="ot">&lt;-</span> <span class="fu">read.xlsx</span>(f, <span class="at">sheet =</span> <span class="st">&quot;Отчисленные&quot;</span>, <span class="at">colNames =</span> <span class="cn">TRUE</span>, <span class="at">sep.names =</span> <span class="st">&quot; &quot;</span>)</span>
+<span id="cb45-3"><a href="#cb45-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(</span>
+<span id="cb45-4"><a href="#cb45-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">id =</span> df[[<span class="dv">1</span>]],</span>
+<span id="cb45-5"><a href="#cb45-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">expelled =</span> <span class="fu">coalesce</span>(df[[<span class="dv">3</span>]] <span class="sc">==</span> <span class="st">&quot;Да&quot;</span>, <span class="cn">FALSE</span>)</span>
+<span id="cb45-6"><a href="#cb45-6" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb45-7"><a href="#cb45-7" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb45-8"><a href="#cb45-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb45-9"><a href="#cb45-9" aria-hidden="true" tabindex="-1"></a>all_expelled <span class="ot">&lt;-</span> expelled_21 <span class="sc">|&gt;</span> <span class="fu">bind_rows</span>(expelled)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
 <details class="code-fold">
 <summary>Код</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb48"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a>all_expelled <span class="sc">|&gt;</span></span>
-<span id="cb48-2"><a href="#cb48-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write.csv</span>(<span class="st">&quot;data/joined/is_expelled.csv&quot;</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb46"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a>all_expelled <span class="sc">|&gt;</span></span>
+<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write.csv</span>(<span class="st">&quot;data/joined/is_expelled.csv&quot;</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <section id="краткое-описание-таблиц" class="level2">
@@ -5880,9 +5852,44 @@ vertical-align: -.125em;
 <li>id, expelled (T/F)</li>
 </ul></li>
 </ol>
-
-
 </section>
+</section>
+<section id="итоговые-оценки-для-2022" class="level1">
+<h1>Итоговые оценки для 2022</h1>
+<p>Суррогат из оценок</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Код</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb47"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a>avg_grades_22 <span class="ot">&lt;-</span> hw_22 <span class="sc">|&gt;</span></span>
+<span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">score_pct =</span> score <span class="sc">/</span> max_score <span class="sc">*</span> <span class="dv">100</span>) <span class="sc">|&gt;</span></span>
+<span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(stud_id, course_id) <span class="sc">|&gt;</span></span>
+<span id="cb47-4"><a href="#cb47-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb47-5"><a href="#cb47-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">score =</span> <span class="fu">mean</span>(score_pct, <span class="at">na.rm =</span> F),</span>
+<span id="cb47-6"><a href="#cb47-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">.groups =</span> <span class="st">&quot;drop&quot;</span></span>
+<span id="cb47-7"><a href="#cb47-7" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb47-8"><a href="#cb47-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb47-9"><a href="#cb47-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">max_score =</span> <span class="dv">100</span></span>
+<span id="cb47-10"><a href="#cb47-10" aria-hidden="true" tabindex="-1"></a>  )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Код</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb48"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a>final_grades_22 <span class="ot">&lt;-</span></span>
+<span id="cb48-2"><a href="#cb48-2" aria-hidden="true" tabindex="-1"></a>  avg_grades_22 <span class="sc">|&gt;</span></span>
+<span id="cb48-3"><a href="#cb48-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(all_expelled, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;stud_id&quot;</span> <span class="ot">=</span> <span class="st">&quot;id&quot;</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb48-4"><a href="#cb48-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(expelled <span class="sc">==</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Код</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb49"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a>final_grades_22 <span class="sc">|&gt;</span></span>
+<span id="cb49-2"><a href="#cb49-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write.csv</span>(<span class="st">&quot;data/joined/final/22_tmp_final_grades.csv&quot;</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+
+
 </section>
 
 </main> <!-- /main -->
