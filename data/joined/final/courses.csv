@@ -37,7 +37,8 @@
 36,"regulatory",2024,"regulatory",NA,"Основы регуляторики"
 37,"data_auto",2024,"data_auto",NA,"Автоматизация обработки данных"
 38,"sample_size",2024,"sample_size",NA,"Методы рассчёта выборки"
-39,"machine_learn",2024,"machine_learn",NA,"Машинное обучение в медицине"
+39,"machine_learn",2024,"machine_learn",NA,"Машинное обучение
+ в медицине"
 40,"bioeq",2024,"bioeq",NA,"Анализ биоэквивалентности"
 41,"biostat_add",2024,"biostat_add",NA,"Специальные разделы биостатистики"
 42,"industr_biostat",2024,"industr_biostat",NA,"Практикум по индустриальной биостатистике"
