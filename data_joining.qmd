@@ -120,14 +120,18 @@ sex_age_files <- sprintf(
 )
 
 read_three_cols <- function(path) {
-  df <- read_excel(path, sheet = 1, 
-                   col_names = FALSE, .name_repair = "minimal",
-                   skip = 1)   # если в файле есть строка заголовка
+  df <- read_excel(
+    path,
+    sheet = 1,
+    col_names = FALSE,
+    .name_repair = "minimal",
+    skip = 1
+  ) # если в файле есть строка заголовка
   names(df) <- c("name", "sex", "age")
   df
 }
 
-sex_age_table <-map(sex_age_files, read_three_cols) |> bind_rows()
+sex_age_table <- map(sex_age_files, read_three_cols) |> bind_rows()
 
 sex_age_table |> sample_frac(0.02)
 ```
@@ -135,7 +139,7 @@ sex_age_table |> sample_frac(0.02)
 ```{r}
 general_info <- name_year_city_work_table |>
   left_join(is_alumini_table, by = "id") |>
-left_join(sex_age_table, by="name")
+  left_join(sex_age_table, by = "name")
 
 general_info |> sample_frac(0.02)
 ```
@@ -951,6 +955,7 @@ read_one <- function(course, sheet, cols, max_vals, filename) {
             .x == "Done" ~ 1,
             .x == "Сдано" ~ 1,
             .x == "Зачёт" ~ 1,
+            .x == "Зачет" ~ 1,
             .x == "Не сдано" ~ NA_real_,
             .x == "не сдано" ~ NA_real_,
             .x %in% c("A", "А") ~ 5,
@@ -1214,26 +1219,6 @@ hw_all |>
     - по ТЕСТУ по регуляторике 26 из 25 (утв., что опечатка).
     - medical_data есть и в ebm, и отдельно (в аттестате только ebm)
 
-## Итоговые оценки для 2022
-Суррогат из оценок
-
-```{r}
-final_grades_22 <- hw_22 |>
-  mutate(score_pct = score / max_score * 100) |>
-  group_by(stud_id, course_id) |>
-  summarise(
-    score = mean(score_pct, na.rm = F),
-    .groups = "drop"
-  ) |>
-  mutate(
-    max_score = 100
-  )
-```
-
-```{r}
-final_grades_22 |>
-  write.csv("data/joined/final/22_tmp_final_grades.csv", row.names = FALSE)
-```
 # 5. Отчисление
 
 ```{r expelled-filenames}
@@ -1287,3 +1272,31 @@ all_expelled |>
 1. **is_expelled**
     - id, expelled (T/F)
 
+
+# Итоговые оценки для 2022
+Суррогат из оценок
+
+```{r}
+avg_grades_22 <- hw_22 |>
+  mutate(score_pct = score / max_score * 100) |>
+  group_by(stud_id, course_id) |>
+  summarise(
+    score = mean(score_pct, na.rm = F),
+    .groups = "drop"
+  ) |>
+  mutate(
+    max_score = 100
+  )
+```
+
+```{r}
+final_grades_22 <-
+  avg_grades_22 |>
+  left_join(all_expelled, by = c("stud_id" = "id")) |>
+  filter(expelled == FALSE)
+```
+
+```{r}
+final_grades_22 |>
+  write.csv("data/joined/final/22_tmp_final_grades.csv", row.names = FALSE)
+```
