@@ -42,6 +42,7 @@ gen_files <- sprintf(
   years
 )
 ```
+## Имена (псевдонимы, конечно), года, страны, города, должости (т.н. статус)
 
 ```{r general-id-name-year-city-work}
 read_one <- function(path) {
@@ -66,6 +67,8 @@ name_year_city_work_table <- map_dfr(gen_files, read_one) |>
 
 name_year_city_work_table |> sample_frac(0.02)
 ```
+
+## Выпускники ИБ
 
 ```{r general-ib-alumini}
 read_alumni <- function(path, idx) {
@@ -110,6 +113,8 @@ is_alumini_table <- map2(gen_files, seq_along(gen_files), read_alumni) |>
 is_alumini_table |> sample_frac(0.02)
 ```
 
+## Пол, возраст
+
 ```{r general-sex-age}
 start_years <- 2021:2025
 years <- sprintf("%d_%02d", start_years, (start_years + 1) %% 100)
@@ -136,10 +141,28 @@ sex_age_table <- map(sex_age_files, read_three_cols) |> bind_rows()
 sex_age_table |> sample_frac(0.02)
 ```
 
+## Предыдущие попытки поступления
+```{r prev-entrance-attempts}
+prev_attempts <- read_excel(
+  "harmonized_data_short/Предыдущие_попытки_поступления_все_потоки_short.xlsx",
+  sheet = 1,
+  range = cell_cols(1:4),
+  col_types = c("text", rep("skip", 2), "numeric")
+) |>
+  rename_with(~ c("id", "n_prev_attempts"), .cols = c(1, 2)) |>
+  mutate(n_prev_attempts = as.integer(n_prev_attempts))
+
+```
+
+
+
+## Объединение
+
 ```{r}
 general_info <- name_year_city_work_table |>
   left_join(is_alumini_table, by = "id") |>
-  left_join(sex_age_table, by = "name")
+  left_join(sex_age_table, by = "name") |>
+  left_join(prev_attempts, by = "id")
 
 general_info |> sample_frac(0.02)
 ```
@@ -151,6 +174,7 @@ general_info
   - state (страна), city (город), job_general_cat, clin_background (T/F): ИИ парсинг 
   - is_ib_alumini (T/F)
   - sex, age
+  - n_prev_attempts (кол-во предыдущих попыток поступления)
     
 ```{r}
 general_info |>
