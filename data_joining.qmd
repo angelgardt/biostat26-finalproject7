@@ -1163,7 +1163,7 @@ hw_readpar_22 <- tibble(
   max = list(
     c(100, 100, 100),
     c(100, 1),
-    100,
+    1, # 1, но оценка в долях от 1
     100,
     c(1, 1),
     c(100, 100),
@@ -1190,7 +1190,7 @@ hw_readpar_23 <- tibble(
   cols = list(5:7, 4, 4:6, 3, 4, 5, 3, 5:6, 4),
   max = list(
     c(100, 100, 100),
-    25, # исходно максимум 1, оценка в долях от 1, но регуляторика везде это тест из 25 баллов
+    1, # исходно максимум 1, оценка в долях от 1, но регуляторика везде это тест из 25 баллов
     c(100, 100, 100),
     100,
     100,
@@ -1312,6 +1312,22 @@ hw <- years |>
     )
   ) |>
   bind_rows()
+```
+
+```{r hw-formatted-values}
+hw <- hw |>
+  mutate(
+    score = case_when(
+      course_id == 7 ~ round(score * 100),
+      course_id == 22 ~ round(score * 25),
+      .default = score
+    ),
+    max_score = case_when(
+      course_id == 7 ~ as.integer(100),
+      course_id == 22 ~ as.integer(25),
+      .default = max_score
+    )
+  )
 ```
 
 ```{r}
