@@ -181,7 +181,6 @@ general_info |>
   write.csv("data/joined/general_info.csv", row.names = FALSE)
 ```
 
-
 # 2. Оценки входного тестирования
 
 ## Извлечение данных
@@ -427,7 +426,6 @@ entry_summed_scores <- entry_test_sum_scores |>
 1. **entry_test_days** - День сдачи
     - id, day (1/2), twice_a_year (было ли две попытки, T/F)
 
-    `NB`: извлечь из открытых ответов, были ли в предыдущие года попытки отбора / отчисление
 1. **entry_summed_scores** - Сумма и максимум за тест и за ТЗ
     - id, test_score, test_max (макс. сумма баллов), clin (ТЗ), clin_max (макс. балл за ТЗ)
     
@@ -444,7 +442,7 @@ entry_summed_scores |>
 # 3. Итоговые оценки
 
 ## Извлечение данных
-```{r}
+```{r courses-matching}
 courses <- tibble(
   course = character(),
   year = integer(),
@@ -507,48 +505,78 @@ courses <- courses |>
   ) |>
   # 2022
   add_row(
-    course = "tv_stats",
+    course = "ebm",
     year = 2022,
-    joined = "tv_stats",
-    full_name = "ТВ+статистика"
-  ) |>
-  add_row(course = "ebm", year = 2022, joined = "ebm", full_name = "Док мед") |>
-  add_row(
-    course = "data_auto",
-    year = 2022,
-    joined = "data_auto",
-    full_name = "Курс по R"
-  ) |>
-  add_row(
-    course = "medical_data",
-    year = 2022,
-    joined = "medical_data",
-    full_name = "Специфика мед данных"
-  ) |>
-  add_row(
-    course = "data_viz",
-    year = 2022,
-    joined = "data_viz",
-    full_name = "Визуализация"
-  ) |>
-  add_row(
-    course = "anova",
-    year = 2022,
-    joined = "multivar",
-    full_name = "Дисперсионный анализ"
-  ) |>
-  add_row(
-    course = "regression",
-    year = 2022,
-    joined = "multivar",
-    full_name = "Регрессионный анализ"
+    joined = "ebm",
+    full_name = "1. Методология доказательной медицины"
   ) |>
   add_row(
     course = "regulatory",
     year = 2022,
     joined = "regulatory",
-    full_name = "Регуляторика тест на Stepik"
+    full_name = "2. Основы регуляторики"
   ) |>
+  add_row(
+    course = "tv_stats",
+    year = 2022,
+    joined = "tv_stats",
+    full_name = "3. Теория вероятностей и биостатистика"
+  ) |>
+  add_row(
+    course = "medical_data",
+    year = 2022,
+    joined = "medical_data",
+    full_name = "4. Специфика медицинских данных"
+  ) |>
+  add_row(
+    course = "data_manag",
+    year = 2022,
+    joined = "data_manag",
+    full_name = "5. Управления данными"
+  ) |>
+  add_row(
+    course = "data_auto",
+    year = 2022,
+    joined = "data_auto",
+    full_name = "6. Автоматизация обработки данных"
+  ) |>
+  add_row(
+    course = "data_viz",
+    year = 2022,
+    joined = "data_viz",
+    full_name = "7. Визуализация биомедицинских данных"
+  ) |>
+  add_row(
+    course = "multivar",
+    year = 2022,
+    joined = "multivar",
+    full_name = "8. Многофакторный анализ"
+  ) |>
+  add_row(
+    course = "bioeq",
+    year = 2022,
+    joined = "bioeq",
+    full_name = "9. Анализ биоэквивалентности"
+  ) |>
+  add_row(
+    course = "machine_learn",
+    year = 2022,
+    joined = "machine_learn",
+    full_name = "10. Машинное обучение в медицине"
+  ) |>
+  add_row(
+    course = "industr_biostat",
+    year = 2022,
+    joined = "industr_biostat",
+    full_name = "11. Практикум по индустриальной биостатистике"
+  ) |>
+  add_row(
+    course = "research",
+    year = 2022,
+    joined = "research",
+    full_name = "Оценка за научный проект"
+  ) |>
+
   # 2023
   add_row(
     course = "ebm",
@@ -796,7 +824,7 @@ courses <- courses |>
   as_tibble()
 
 
-courses |> head()
+courses |> slice_sample(n = 5)
 ```
 
 ```{r}
@@ -805,6 +833,9 @@ id_renaming <- entry_test_names["id"]
 clean_unnamed <- function(df) {
   bad <- which(grepl("Без заголовка", names(df)))
   bad <- bad[bad > 1] # не первая колонка
+  if (length(bad) == 0) {
+    return(df)
+  }
   for (i in rev(bad)) {
     df[[i - 1]] <- df[[i]]
   }
@@ -880,11 +911,6 @@ process_grades <- function(
   )
 
   final_grades <- read_excel(filename, sheet = sheet, trim_ws = T)
-  # read.xlsx(
-  #   filename,
-  #   sheet = sheet,
-  #   sep.names = " "
-  # )
 
   final_grades <- final_grades |>
     clean_unnamed() |>
@@ -905,7 +931,9 @@ process_grades <- function(
       values_to = "score"
     ) |>
     mutate(
+      score_num = suppressWarnings(as.numeric(score)),
       score = case_when(
+        !is.na(score_num) & between(score_num, 1, 5) ~ score_num,
         (score == "Stepik") & course_id %in% as.character(challege_ids) ~ 3,
         (score == "зачёт") & course_id %in% as.character(challege_ids) ~ 4,
         (str_detect(score, "отлично")) &
@@ -919,6 +947,7 @@ process_grades <- function(
         .default = NA
       )
     ) |>
+    select(-score_num) |>
     left_join(max_score, by = "course_id") |>
     mutate(course_id = as.integer(course_id))
 }
@@ -926,19 +955,35 @@ process_grades <- function(
 
 
 
-```{r final-grades-23}
+```{r final-grades-geq22}
+final_grades_files <- entrance_files
+final_grades_files[
+  2
+] <- "harmonized_data_short/Дипломы_2022_23_анонимизированные.xlsx"
+final_grades_files[4] <- "harmonized_data_short/2024_25/02_Успеваемость.xlsx"
+
 industrial_biostat <- courses |> filter(course == "industr_biostat") |> pull(id)
 
+final_grades_22 <- process_grades(
+  final_grades_files[2],
+  1,
+  courses,
+  2022,
+  "биостатистика|Специфика|Многофакт|проект",
+  industrial_biostat
+)
+
 final_grades_23 <- process_grades(
-  files[3],
+  final_grades_files[3],
   4,
   courses,
   2023,
   "Специфика|ТВ|проект",
   industrial_biostat
 )
+
 final_grades_24 <- process_grades(
-  files[4],
+  final_grades_files[4],
   4,
   courses,
   2024,
@@ -947,17 +992,19 @@ final_grades_24 <- process_grades(
 )
 
 final_grades_25 <- process_grades(
-  files[5],
+  final_grades_files[5],
   5,
   courses,
   2025,
   "ТВ|Многофакторный|Методология|Визуал|Управление|выборки|Научный",
   industrial_biostat
 )
+
 ```
 
 ```{r final-grades-join}
 final_grades <- final_grades_21 |>
+  bind_rows(final_grades_22) |>
   bind_rows(final_grades_23) |>
   bind_rows(final_grades_24) |>
   bind_rows(final_grades_25)
@@ -983,7 +1030,8 @@ final_grades |> sample_n(6)
         - A,B,C,D,E -> 5, 4.5, 4, 3.5, 3 из max_score=5
         - индустриальная биоинформатика: Stepik,зачет,отлично -> 3,4,5 из max_score=5
 
-`NB`: Оценки 2022 - пока что суррогат из оценок за ДЗ
+`NB`: В 2022 за Практикум по индустриальной биостатистике у всех "зачет". Для единообразия с 2023+ в объединенной таблице у всех оценка "4".
+
 ```{r}
 courses |>
   write.csv("data/joined/final/courses.csv", row.names = FALSE)
