@@ -1041,8 +1041,6 @@ final_grades |>
 
 # 4. ДЗ
 
-Оценок за ДЗ в 2021 нет.
-
 ```{r read-year-hw-by-sheets}
 read_one <- function(course, sheet, cols, max_vals, filename) {
   df <- read_excel(
@@ -1062,23 +1060,21 @@ read_one <- function(course, sheet, cols, max_vals, filename) {
         ~ {
           num <- suppressWarnings(as.numeric(.x))
           case_when(
-            !is.na(num) & (num > 0) & (num <= 1) ~ round(num * 25), # для регуляторики 2023: доля от 1
+            # !is.na(num) & (num > 0) & (num <= 1) ~ round(num * 25), # для регуляторики 2023: доля от 1
             !is.na(num) ~ num,
             str_detect(.x, "^\\d+/\\d+$") ~ as.numeric(str_extract(
               .x,
               "^\\d+"
             )),
-            .x == "Done" ~ 1,
-            .x == "Сдано" ~ 1,
-            .x == "Зачёт" ~ 1,
-            .x == "Зачет" ~ 1,
-            .x == "Не сдано" ~ NA_real_,
-            .x == "не сдано" ~ NA_real_,
-            .x %in% c("A", "А") ~ 5,
-            .x %in% c("B", "В") ~ 4.5,
-            .x %in% c("C", "С") ~ 4,
-            .x == "D" ~ 3.5,
-            .x %in% c("E", "Е") ~ 3,
+            .x %in% c("Done", "Сдано", "Зачёт", "Зачет", "+") ~ 1,
+
+            .x %in% c("Не сдано", "не сдано", "N/A") ~ NA_real_,
+
+            .x %in% c("A", "А", "очень хорошо!") ~ 5,
+            .x %in% c("B", "В", "хорошо!") ~ 4.5,
+            .x %in% c("C", "С", "хорошо") ~ 4,
+            .x %in% c("D", "ok!", "ок!") ~ 3.5,
+            .x %in% c("E", "Е", "ok", "ок") ~ 3,
             .default = NA_real_
           )
         }
@@ -1095,13 +1091,13 @@ read_one <- function(course, sheet, cols, max_vals, filename) {
     )
 }
 
-process_hw <- function(hw_manifest, courses, year, filename) {
-  hw_list <- lapply(seq_len(nrow(hw_manifest)), function(i) {
+process_hw <- function(hw_readpars, courses, year, filename) {
+  hw_list <- lapply(seq_len(nrow(hw_readpars)), function(i) {
     read_one(
-      hw_manifest$course[i],
-      hw_manifest$sheet[i],
-      hw_manifest$cols[[i]],
-      hw_manifest$max[[i]],
+      hw_readpars$course[i],
+      hw_readpars$sheet[i],
+      hw_readpars$cols[[i]],
+      hw_readpars$max[[i]],
       filename = filename
     )
   })
@@ -1119,6 +1115,63 @@ process_hw <- function(hw_manifest, courses, year, filename) {
 }
 ```
 
+```{r hw_readpar_21}
+hw_readpar_21 <- tibble(
+  course = c(
+    "regulatory",
+    "ebm",
+    "data_auto",
+    "data_viz",
+    "tv",
+    "stats",
+    "multivar",
+    "stat_prog",
+    "medical_data"
+  ),
+  sheet = c(1:5, 5:8),
+  cols = list(3, 3, 3, 3:4, 3:5, 6:8, 3:4, 3, 3),
+  max = list(
+    25,
+    5,
+    100,
+    c(1, 1),
+    rep(100, 3),
+    rep(100, 3),
+    c(100, 100),
+    12,
+    100
+  )
+)
+```
+
+
+
+```{r hw_readpar_22}
+hw_readpar_22 <- tibble(
+  course = c(
+    "tv_stats",
+    "ebm",
+    "data_auto",
+    "medical_data",
+    "data_viz",
+    "multivar",
+    "multivar",
+    "regulatory"
+  ),
+  sheet = 4:11,
+  cols = list(3:5, 3:4, 3, 3, 3:4, 3:4, 3, 3),
+  max = list(
+    c(100, 100, 100),
+    c(100, 1),
+    100,
+    100,
+    c(1, 1),
+    c(100, 100),
+    7,
+    25
+  )
+)
+```
 
 ```{r hw_readpar_23}
 hw_readpar_23 <- tibble(
@@ -1213,13 +1266,13 @@ hw_readpar_25 <- tibble(
 
 ```{r add-absent-hw}
 combine_hw_final <- function(
-  hw_manifest,
+  hw_readpars,
   final_grades,
   courses,
   year,
   filename
 ) {
-  hw <- process_hw(hw_manifest, courses, year, filename)
+  hw <- process_hw(hw_readpars, courses, year, filename)
 
   no_hw <- courses |>
     filter(year == .env$year) |>
@@ -1239,80 +1292,30 @@ combine_hw_final <- function(
 }
 ```
 
+
+
 ```{r hw-23-24-25}
-years <- c(2023, 2024, 2025)
+years <- c(2021, 2022, 2023, 2024, 2025)
+hw_files <- final_grades_files
+hw_files[1] <- "harmonized_data_short/ДЗ_2021_22_анонимизированные.xlsx"
+hw_files[2] <- "harmonized_data_short/2022_23/02_Успеваемость_обновл.xlsx"
 
 hw <- years |>
   set_names() |>
   map(
     ~ combine_hw_final(
-      hw_manifest = get(paste0("hw_readpar_", substr(.x, 3, 4))),
+      hw_readpars = get(paste0("hw_readpar_", substr(.x, 3, 4))),
       final_grades = get(paste0("final_grades_", substr(.x, 3, 4))),
       courses = courses,
       year = .x,
-      filename = files[.x - 2020]
+      filename = hw_files[.x - 2020]
     )
   ) |>
   bind_rows()
 ```
 
 ```{r}
-hw
-```
-
-```{r mock-hw-21}
-# Нет оценок за ДЗ, подставляем из итоговых
-hw_21 <- final_grades_21 |>
-  mutate(
-    hw_raw = "final_grade",
-    hw_num = 1L
-  ) |>
-  relocate(last_col(offset = 1):last_col(), .after = 2)
-
-```
-
-```{r hw_readpar_22}
-hw_readpar_22 <- tibble(
-  course = c(
-    "tv_stats",
-    "ebm",
-    "data_auto",
-    "medical_data",
-    "data_viz",
-    "anova",
-    "regression",
-    "regulatory"
-  ),
-  sheet = 4:11,
-  cols = list(3:5, 3:4, 3, 3, 3:4, 3:4, 3, 3),
-  max = list(
-    c(100, 100, 100),
-    c(100, 1),
-    100,
-    100,
-    c(1, 1),
-    c(100, 100),
-    7,
-    25
-  )
-)
-```
-
-
-```{r hw_22}
-hw_22 <- process_hw(hw_readpar_22, courses, 2022, files[2])
-```
-
-```{r hw}
-hw_all <- hw_21 |>
-  bind_rows(hw_22) |>
-  bind_rows(hw)
-
-hw_all |> sample_frac(0.001)
-```
-
-```{r}
-hw_all |>
+hw |>
   write.csv("data/joined/homeworks/hw_grades.csv", row.names = FALSE)
 ```
 
@@ -1321,18 +1324,24 @@ hw_all |>
         - hw_raw содержит доп.информацию о ДЗ (сроки, тип или факт того, что оценка взята из аттестата)
 `NB`
 - 2021:
-    - Оценок за ДЗ в 2021 нет. Копипаст.
+    - В tv_stats аж 6 ДЗ. Мб часть из них multivar? 
+    - В anova (multivar) 2 ДЗ, в дипломе его нет.
+    - В дипломе нет ebm, anova. Среди ДЗ есть.
+    - Машинное Обучение, Управление данными, Исследование биоэквивалентности, Колич. планирование исследований есть на скриншоте, нет в данных. 
+- 2022:
+  - Нет stat_prog?
 - 2023:
-    - ?зачет = if_else(итоговая оценка > 60, 1, 0)
-    - итоговая оценка = среднее(оценки за ДЗ из 100 баллов)
-    - регуляторика доля от 1, переведена в 25 (как и в других годах)
+  - Нет stat_prog?
+  - ?зачет = if_else(итоговая оценка > 60, 1, 0)
+  - итоговая оценка = среднее(оценки за ДЗ из 100 баллов)
+  - regulatory доля от 1, переведена в 25 (как и в других годах)
 - 2024:
     - ? stat_prog в data_manag
     - medical_data в ebm
 - 2025:
     - stat_prog в data_manag
     - ? biostat_add == survival?
-    - по ТЕСТУ по регуляторике 26 из 25 (утв., что опечатка).
+    - по ТЕСТУ по regulatory 26 из 25 (утв., что опечатка).
     - medical_data есть и в ebm, и отдельно (в аттестате только ebm)
 
 # 5. Отчисление
