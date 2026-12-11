@@ -218,13 +218,21 @@ entry_test_names_25 <- c(
 
 
 ```{r func-for-read-entry-scores-n-day}
-read_one <- function(f, sheet, wanted) {
+read_one <- function(f, sheet, wanted, id_file) {
   header <- read_excel(f, sheet = sheet, n_max = 0)
+
   present <- intersect(wanted, names(header))
   present_names <- names(wanted)[wanted %in% present]
   present <- setNames(present, present_names)
 
   df <- read_excel(f, sheet = sheet)
+  if (id_file != "") {
+    ids <- read_excel(id_file, sheet = 1, cell_cols(c(1, 2))) |>
+      rename_with(~"id", .cols = 1)
+    df <- df |> right_join(ids, by = c("Псевдоним")) |> select(-"Псевдоним")
+    present <- c(id = "id", present)
+  }
+
   df_q <- df |>
     select(present) |>
     filter(!if_all(-id, is.na)) |>
@@ -242,10 +250,10 @@ read_one <- function(f, sheet, wanted) {
     filter(!if_all(-id, is.na)) |>
     select(id) |>
     mutate(
-      day = if_else(
-        str_detect(as.character(id), "2021"),
-        as.integer(sheet %% 2 + 1),
-        as.integer(sheet)
+      day = case_when(
+        str_detect(as.character(id), "2021") ~ as.integer(sheet %% 2 + 1),
+        str_detect(as.character(id), "2024") ~ as.integer(sheet - 1),
+        .default = as.integer(sheet)
       )
     )
 
@@ -261,15 +269,10 @@ read_one <- function(f, sheet, wanted) {
   list(entry_test = df_q, entry_day = df_day, entry_test_sum = df_test_sum)
 }
 
-read_both_days <- function(f, wanted) {
-  day1 <- read_one(f, 1, wanted)
-  day2 <- read_one(f, 2, wanted)
+read_both_days <- function(f, wanted, sheets = c(1, 2), id_file = "") {
+  day1 <- read_one(f, sheets[1], wanted, id_file)
+  day2 <- read_one(f, sheets[2], wanted, id_file)
 
-  if (str_detect(f, "2021_22")) {
-    tmp <- day1
-    day1 <- day2
-    day2 <- tmp
-  }
   # удалить оценки первого дня, если была еще одна сдача во второй день
   both_days_ids <- intersect(day1$entry_day$id, day2$entry_day$id)
 
@@ -290,19 +293,34 @@ read_both_days <- function(f, wanted) {
 start_years <- 2021:2025
 years <- sprintf("%d_%02d", start_years, (start_years + 1) %% 100)
 
-files <- sprintf(
+entrance_files <- sprintf(
   "harmonized_data_short/%s/02_Успеваемость.xlsx",
   years
 )
 
-files[2] <- "harmonized_data_short/2022_23/02_Успеваемость_обновл.xlsx"
+entrance_files[2] <- "harmonized_data_short/2022_23/02_Успеваемость_обновл.xlsx"
+entrance_files[
+  4
+] <- "harmonized_data_short/Ведомость_поступления_2024_25_исправленная.xlsx"
 ```
 
 ```{r entry-test-scores-n-day}
-results <- files |>
+results <- entrance_files |>
   map(\(f) {
-    etn <- if (str_detect(f, "_26")) entry_test_names_25 else entry_test_names
-    read_both_days(f, etn)
+    q_names <- if (str_detect(f, "2025")) {
+      entry_test_names_25
+    } else {
+      entry_test_names
+    }
+    id_file <- if (str_detect(f, "2024")) gen_files[4] else ""
+    sheets <- if (str_detect(f, "2024")) {
+      c(2, 3)
+    } else if (str_detect(f, "2021")) {
+      c(2, 1)
+    } else {
+      c(1, 2)
+    }
+    read_both_days(f, q_names, sheets, id_file)
   }) |>
   compact() |>
   transpose()
@@ -312,26 +330,48 @@ entry_test_days <- bind_rows(results$entry_day) |> arrange(id)
 entry_test_sum_scores <- bind_rows(results$entry_test_sum) |> arrange(id)
 ```
 
+
+
 ```{r clin-score}
 clin_sheet <- c(
   "Творческое задание",
   "Заявка и отбор",
-  "Финальный список отбора",
+  # "Финальный список отбора", # 2024 считывается отдельно
   "Отбор 1",
   "Отбор 2"
 )
 
-clin <- map2(c(files[-1], files[5]), clin_sheet, \(f, sh) {
-  df <- read_excel(f, sheet = sh, col_types = c("text", "skip", "numeric"))
-  df |> rename(!!!setNames(names(df)[c(1, 2)], c("id", "clin")))
-}) |>
+clin <- map2(
+  c(entrance_files[-c(1, 4)], entrance_files[5]),
+  clin_sheet,
+  \(f, sh) {
+    df <- read_excel(f, sheet = sh, col_types = c("text", "skip", "numeric"))
+    df |> rename_with(~ c("id", "clin"), .cols = 1:2)
+  }
+) |>
   bind_rows() |>
   drop_na(clin) |>
   mutate(
     clin_max = 10
   )
 
-# в 2021 другой формат хранения
+# в 2021 другой формат хранения (нет id)
+clin_24 <- read_excel(gen_files[4], sheet = 1, cell_cols(c(1, 2))) |>
+  rename_with(~"id", .cols = 1) |>
+  right_join(
+    read_excel(
+      entrance_files[4],
+      sheet = 1,
+      range = cell_cols(1:7),
+      col_types = c("guess", rep("skip", 5), "guess")
+    ),
+    by = c("Псевдоним")
+  ) |>
+  select(-"Псевдоним") |>
+  rename_with(~"clin", .cols = 2) |>
+  mutate(clin_max = 10)
+
+# в 2021 другой формат хранения (по вкладкам дня сдачи)
 clin_21_day1 <- read_excel(files[1], sheet = 2) |>
   select(entry_test_names["id"], clin = `Клиническое исследование Q2`) |>
   filter(!if_all(-id, is.na))
@@ -346,11 +386,11 @@ clin_21 <- read_excel(files[1], sheet = 1) |>
   ) |>
   arrange(id)
 
-
-clin <- clin |>
-  bind_rows(clin_21)
-
+clin <- clin_21 |>
+  bind_rows(clin_24) |>
+  bind_rows(clin)
 ```
+
 
 ```{r test-clin-scores_join}
 entry_summed_scores <- entry_test_sum_scores |>
@@ -366,8 +406,6 @@ entry_summed_scores <- entry_test_sum_scores |>
     `NB`: извлечь из открытых ответов, были ли в предыдущие года попытки отбора / отчисление
 1. **entry_summed_scores** - Сумма и максимум за тест и за ТЗ
     - id, test_score, test_max (макс. сумма баллов), clin (ТЗ), clin_max (макс. балл за ТЗ)
-    
-    `NB`: в 2024 сумма в первый день 15, во второй - 17 (+2 по статистике)
     
 ```{r}
 entry_test_scores |>
@@ -935,7 +973,11 @@ final_grades |>
 
 ```{r read-year-hw-by-sheets}
 read_one <- function(course, sheet, cols, max_vals, filename) {
-  df <- read_excel(filename, sheet = sheet, .name_repair = ~ make.unique(.x, sep = "_"))
+  df <- read_excel(
+    filename,
+    sheet = sheet,
+    .name_repair = ~ make.unique(.x, sep = "_")
+  )
   # read.xlsx(filename, sheet = sheet, colNames = TRUE, sep.names = " ")
   # names(df) <- make.unique(names(df), sep = "_")
   df |>
