@@ -851,12 +851,6 @@ courses_21 <- courses |>
 
 final_grades_21 <- read_excel(files[1], sheet = 3, trim_ws = T) |>
 
-  # read.xlsx(
-  # files[1],
-  # sheet = 3,
-  # sep.names = " "
-  # ) |>
-
   select(id_renaming, courses_21 |> pull(full_name))
 
 max_score <- tibble(
@@ -1048,8 +1042,7 @@ read_one <- function(course, sheet, cols, max_vals, filename) {
     sheet = sheet,
     .name_repair = ~ make.unique(.x, sep = "_")
   )
-  # read.xlsx(filename, sheet = sheet, colNames = TRUE, sep.names = " ")
-  # names(df) <- make.unique(names(df), sep = "_")
+
   df |>
     select(c(1, cols)) |>
     rename(id_renaming) |>
@@ -1119,7 +1112,7 @@ process_hw <- function(hw_readpars, courses, year, filename) {
 hw_readpar_21 <- tibble(
   course = c(
     "regulatory",
-    "ebm",
+    "regulatory",
     "data_auto",
     "data_viz",
     "tv",
@@ -1380,12 +1373,6 @@ df_21 <- read_excel(
   range = cell_cols(c(1, 12)),
   col_types = c("guess", rep("skip", 10), "guess")
 )
-#   read.xlsx(
-#   expelled_files[1],
-#   sheet = 3,
-#   cols = c(1, 12),
-#   sep.names = " "
-# )
 
 expelled_21 <- tibble(
   id = df_21[[1]],
@@ -1405,7 +1392,7 @@ expelled <- map_dfr(expelled_files[-1], function(f) {
     sheet = "Отчисленные",
     col_names = T
   )
-  # read.xlsx(f, sheet = "Отчисленные", colNames = TRUE, sep.names = " ")
+
   tibble(
     id = df[[1]],
     expelled = coalesce(df[[3]] == "Да", FALSE)
