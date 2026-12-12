@@ -305,6 +305,7 @@ general_info
   - sex, age
   - n_prev_attempts (кол-во предыдущих попыток поступления)
   - мероприятия ИБ:
+
     | мероприятие | колонка |
     | --- | --- |
     | годовая программа по биоинфрматике | one_year_bioinf |
@@ -314,6 +315,7 @@ general_info
     | школы | workshops |
     | онлайн-курсы | online_courses |
     | лектории | lectures |
+
   - raw_city, raw_status, raw_events (исходные ответы на вопросы: город, статус, мероприятия ИБ)
 
     
@@ -679,6 +681,7 @@ courses <- courses |>
     course = "data_auto",
     year = 2022,
     joined = "data_auto",
+    consists_of = "stat_prog",
     full_name = "6. Автоматизация обработки данных"
   ) |>
   add_row(
@@ -1493,17 +1496,17 @@ hw |>
       - anova -> stats?
     - Машинное Обучение, Управление данными, Исследование биоэквивалентности, Колич. планирование исследований есть на скриншоте, нет в данных. 
 - 2022:
-  - Нет stat_prog?
+  - data_auto consists_of stat_prog
 - 2023:
-  - Нет stat_prog?
+  - Нет stat_prog!
   - ?зачет = if_else(итоговая оценка > 60, 1, 0)
   - итоговая оценка = среднее(оценки за ДЗ из 100 баллов)
   - regulatory доля от 1, переведена в 25 (как и в других годах)
 - 2024:
-    - ? stat_prog в data_manag
+    - stat_prog в data_manag! (Хотя в `Часы и оценки для диплома` нет признаков)
     - medical_data в ebm
 - 2025:
-    - stat_prog в data_manag
+    - stat_prog в data_manag!
     - ? biostat_add == survival?
     - по ТЕСТУ по regulatory 26 из 25 (утв., что опечатка).
     - medical_data есть и в ebm, и отдельно (в аттестате только ebm)
