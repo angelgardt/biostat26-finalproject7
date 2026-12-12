@@ -6,8 +6,20 @@
   - state (страна), city (город), job_general_cat, clin_background (T/F)
       - ИИ парсинг, см. ../restored_structure_cities_job.csv, ../restored_structure_audit.csv
       - За деталями - к Антону :)
-  - is_ib_alumini (T/F)
   - sex, age (см. ../demographics_at_admission/ПРОЧИТАЙТЕ.md)
+  - n_prev_attempts (кол-во предыдущих попыток поступления)
+  - мероприятия ИБ:
+    | мероприятие | колонка |
+    | --- | --- |
+    | годовая программа по биоинфрматике | one_year_bioinf |
+    | интенсив, продвинутые разделы биостатистики | hard_stat |
+    | интенсив, статистика д/био и мед. | stat |
+    | интенсив, NGS | ngs |
+    | школы | workshops |
+    | онлайн-курсы | online_courses |
+    | лектории | lectures |
+  - raw_city, raw_status, raw_events (исходные ответы на вопросы: город, статус, мероприятия ИБ)
+
 
 2. **is_expelled** - Факт отчисления
     - id, expelled (T/F)
