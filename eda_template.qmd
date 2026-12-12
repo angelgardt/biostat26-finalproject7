@@ -60,7 +60,7 @@ general_info <- read_csv("data/joined/general_info.csv")
 #| eval: false
 #| include: false
 
-general_info %>% 
+general_info %>%
   summarise(
     n = n(),
     .by = year
@@ -71,13 +71,13 @@ general_info %>%
 #| label: entry-test-scores-fix
 
 entry_test_scores %>% pull(q) %>% unique() -> entry_q_lvls
-entry_test_scores %>% 
+entry_test_scores %>%
   mutate(
-    year = id %>% 
-      str_extract("\\d{2}_\\d{2}") %>% 
+    year = id %>%
+      str_extract("\\d{2}_\\d{2}") %>%
       str_replace("_", "/"),
     .after = id
-    ) -> entry_test_scores
+  ) -> entry_test_scores
 ```
 
 
@@ -86,66 +86,66 @@ entry_test_scores %>%
 #| code-summary: "Функция для визуализации корреляционной матрицы"
 
 cor_entry_test_scores <- function(ds, yr, adj = "BH", show.sig = FALSE) {
-  
-  ds %>% 
-    filter(year == yr) %>% 
-    pull(id) %>% 
-    unique() %>% 
+  ds %>%
+    filter(year == yr) %>%
+    pull(id) %>%
+    unique() %>%
     length() -> n_obs
-  
-  ds %>% 
-  filter(year == yr) %>% 
-  pivot_wider(names_from = q, values_from = score) %>% 
-  select(-id, -year) %>% 
-  corr.test(adjust = adj) -> entry_test_cor
 
-  entry_test_cor$r %>% 
-    as_tibble(rownames = "qx") %>% 
+  ds %>%
+    filter(year == yr) %>%
+    pivot_wider(names_from = q, values_from = score) %>%
+    select(-id, -year) %>%
+    corr.test(adjust = adj) -> entry_test_cor
+
+  entry_test_cor$r %>%
+    as_tibble(rownames = "qx") %>%
     pivot_longer(
       cols = -qx,
       names_to = "qy",
       values_to = "r"
-      ) %>% 
+    ) %>%
     full_join(
-      entry_test_cor$p %>% 
-        as_tibble(rownames = "qx") %>% 
+      entry_test_cor$p %>%
+        as_tibble(rownames = "qx") %>%
         pivot_longer(
           cols = -qx,
           names_to = "qy",
           values_to = "p"
-          )
-    ) %>% 
+        )
+    ) %>%
     mutate(
       across(
         qx:qy,
         \(x) x %>% factor(levels = entry_q_lvls, ordered = TRUE)
       )
-    ) %>% 
+    ) %>%
     mutate(
       sig = p < .05
-    ) %>% 
+    ) %>%
     {
       if (show.sig) mutate(., r = ifelse(sig, r, NA)) else .
-    } %>% 
+    } %>%
     ggplot(
       aes(qx, qy, fill = r)
     ) +
     geom_tile() +
     geom_text(
-      aes(label = scales::number(r, accuracy = 0.01)), 
+      aes(label = scales::number(r, accuracy = 0.01)),
       size = 2
-      ) +
+    ) +
     guides(fill = "none") +
     scale_fill_gradient2(
-      low = "salmon", 
-      high = "royalblue", 
+      low = "salmon",
+      high = "royalblue",
       mid = "white",
       na.value = "gray95"
-      ) +
+    ) +
     labs(
-      x = "", y = "",
+      x = "",
+      y = "",
       subtitle = paste0("Год: ", yr, ", n = ", n_obs)
-      ) +
+    ) +
     theme(axis.text.x = element_text(angle = 90))
 }
 ```
@@ -278,15 +278,15 @@ cor_entry_test_scores(entry_test_scores, yr = "25/26", show.sig = TRUE)
 #| label: entry-test-scores-sums
 #| code-summary: "Расчет суммарных баллов"
 
-entry_test_scores %>% 
-  mutate(category = str_extract(q, "[a-z]+")) %>% 
+entry_test_scores %>%
+  mutate(category = str_extract(q, "[a-z]+")) %>%
   summarise(
     sum_score = sum(score),
     .by = c(id, category, year)
-  ) %>% 
-  pivot_wider(names_from = category, values_from = sum_score) %>% 
+  ) %>%
+  pivot_wider(names_from = category, values_from = sum_score) %>%
   left_join(
-    entry_summed_scores %>% 
+    entry_summed_scores %>%
       select(id, clin)
   ) -> entry_test_scores_sums
 ```
@@ -297,66 +297,69 @@ entry_test_scores %>%
 #| code-summary: "Функция для визуализации корреляционной матрицы"
 
 cor_entry_test_scores_sums <- function(ds, yr, adj = "BH", show.sig = FALSE) {
-  
-  ds %>% 
-    filter(year == yr) %>% 
-    pull(id) %>% 
-    unique() %>% 
+  ds %>%
+    filter(year == yr) %>%
+    pull(id) %>%
+    unique() %>%
     length() -> n_obs
-  
-  ds %>% 
-  filter(year == yr) %>% 
-  # pivot_wider(names_from = q, values_from = score) %>% 
-  select(-id, -year) %>% 
-  corr.test(adjust = adj) -> entry_test_cor
 
-  entry_test_cor$r %>% 
-    as_tibble(rownames = "itemx") %>% 
+  ds %>%
+    filter(year == yr) %>%
+    # pivot_wider(names_from = q, values_from = score) %>%
+    select(-id, -year) %>%
+    corr.test(adjust = adj) -> entry_test_cor
+
+  entry_test_cor$r %>%
+    as_tibble(rownames = "itemx") %>%
     pivot_longer(
       cols = -itemx,
       names_to = "itemy",
       values_to = "r"
-      ) %>% 
+    ) %>%
     full_join(
-      entry_test_cor$p %>% 
-        as_tibble(rownames = "itemx") %>% 
+      entry_test_cor$p %>%
+        as_tibble(rownames = "itemx") %>%
         pivot_longer(
           cols = -itemx,
           names_to = "itemy",
           values_to = "p"
-          )
-    ) %>% 
+        )
+    ) %>%
     mutate(
       across(
         itemx:itemy,
-        \(x) x %>% factor(levels = c("math", "stats", "prog", "clin"), ordered = TRUE)
+        \(x) {
+          x %>%
+            factor(levels = c("math", "stats", "prog", "clin"), ordered = TRUE)
+        }
       )
-    ) %>% 
+    ) %>%
     mutate(
       sig = p < .05
-    ) %>% 
+    ) %>%
     {
       if (show.sig) mutate(., r = ifelse(sig, r, NA)) else .
-    } %>% 
+    } %>%
     ggplot(
       aes(itemx, itemy, fill = r)
     ) +
     geom_tile() +
     geom_text(
-      aes(label = scales::number(r, accuracy = 0.01)), 
+      aes(label = scales::number(r, accuracy = 0.01)),
       size = 4
-      ) +
+    ) +
     guides(fill = "none") +
     scale_fill_gradient2(
-      low = "salmon", 
-      high = "royalblue", 
+      low = "salmon",
+      high = "royalblue",
       mid = "white",
       na.value = "gray95"
-      ) +
+    ) +
     labs(
-      x = "", y = "",
+      x = "",
+      y = "",
       subtitle = paste0("Год: ", yr, ", n = ", n_obs)
-      ) +
+    ) +
     theme(axis.text.x = element_text(angle = 90))
 }
 ```
@@ -380,7 +383,11 @@ cor_entry_test_scores_sums(entry_test_scores_sums, yr = "21/22")
 #| fig-size: 8
 #| fig-cap: "21/22 Статистически значимые корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
 
-cor_entry_test_scores_sums(entry_test_scores_sums, yr = "21/22", show.sig = TRUE)
+cor_entry_test_scores_sums(
+  entry_test_scores_sums,
+  yr = "21/22",
+  show.sig = TRUE
+)
 ```
 
 ###### 22/23 Все
@@ -400,7 +407,11 @@ cor_entry_test_scores_sums(entry_test_scores_sums, yr = "22/23")
 #| fig-size: 8
 #| fig-cap: "22/23 Статистически значимые корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
 
-cor_entry_test_scores_sums(entry_test_scores_sums, yr = "22/23", show.sig = TRUE)
+cor_entry_test_scores_sums(
+  entry_test_scores_sums,
+  yr = "22/23",
+  show.sig = TRUE
+)
 ```
 
 ###### 23/24 Все
@@ -420,7 +431,11 @@ cor_entry_test_scores_sums(entry_test_scores_sums, yr = "23/24")
 #| fig-size: 8
 #| fig-cap: "23/24 Статистически значимые корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
 
-cor_entry_test_scores_sums(entry_test_scores_sums, yr = "23/24", show.sig = TRUE)
+cor_entry_test_scores_sums(
+  entry_test_scores_sums,
+  yr = "23/24",
+  show.sig = TRUE
+)
 ```
 
 ###### 24/25 Все
@@ -440,7 +455,11 @@ cor_entry_test_scores_sums(entry_test_scores_sums, yr = "24/25")
 #| fig-size: 8
 #| fig-cap: "24/25 Статистически значимые корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
 
-cor_entry_test_scores_sums(entry_test_scores_sums, yr = "24/25", show.sig = TRUE)
+cor_entry_test_scores_sums(
+  entry_test_scores_sums,
+  yr = "24/25",
+  show.sig = TRUE
+)
 ```
 
 ###### 25/26 Все
@@ -460,7 +479,11 @@ cor_entry_test_scores_sums(entry_test_scores_sums, yr = "25/26")
 #| fig-size: 8
 #| fig-cap: "25/26 Статистически значимые корреляции между суммами баллов по блокам заданий тестовой части вступительного испытания и творческим заданием"
 
-cor_entry_test_scores_sums(entry_test_scores_sums, yr = "25/26", show.sig = TRUE)
+cor_entry_test_scores_sums(
+  entry_test_scores_sums,
+  yr = "25/26",
+  show.sig = TRUE
+)
 ```
 
 :::
@@ -501,31 +524,32 @@ cor_entry_test_scores_sums(entry_test_scores_sums, yr = "25/26", show.sig = TRUE
 -->
 
 ```{r}
-general_info %>% 
-  select(id, is_ib_alumni) %>% 
-  full_join(is_expelled) %>% 
+general_info %>%
+  select(id, one_year_bioinf) %>%
+  full_join(is_expelled) %>%
   full_join(
     entry_test_scores_sums
   ) %>%
   full_join(
-    entry_test_scores %>% 
-  mutate(category = str_extract(q, "[a-z]+")) %>% 
-  summarize(
-    max_score = n(),
-    .by = c(year, category, id)
-  ) %>% 
-  filter(str_detect(id, "-001$")) %>% 
-  select(-id) %>% 
-  pivot_wider(
-    names_from = category, 
-    names_prefix = "max_", 
-    values_from = max_score)
-  ) %>% 
+    entry_test_scores %>%
+      mutate(category = str_extract(q, "[a-z]+")) %>%
+      summarize(
+        max_score = n(),
+        .by = c(year, category, id)
+      ) %>%
+      filter(str_detect(id, "-001$")) %>%
+      select(-id) %>%
+      pivot_wider(
+        names_from = category,
+        names_prefix = "max_",
+        values_from = max_score
+      )
+  ) %>%
   full_join(
-    entry_summed_scores %>% 
+    entry_summed_scores %>%
       select(-clin),
     join_by(id)
-  ) %>% 
+  ) %>%
   mutate(
     math_p = math / max_math,
     stats_p = stats / max_stats,
@@ -536,15 +560,15 @@ general_info %>%
 ```
 
 ```{r}
-gen_info_entry_expelled %>% 
+gen_info_entry_expelled %>%
   summarise(
     n = n(),
-    .by = c(is_ib_alumni, year)
-  ) %>% 
+    .by = c(one_year_bioinf, year)
+  ) %>%
   pivot_wider(
     names_from = year,
     values_from = n
-  ) %>% 
+  ) %>%
   knitr::kable()
 ```
 
@@ -554,21 +578,22 @@ gen_info_entry_expelled %>%
 #| fig-cap: "Доля балла от максимального по вступительным vs является ли выпускником ИБ"
 #| fig-height: 6
 
-gen_info_entry_expelled %>% 
-  filter(!is.na(year)) %>% 
-  pivot_longer(cols = c(math_p, stats_p, prog_p, test_p, clin_p)) %>% 
+gen_info_entry_expelled %>%
+  filter(!is.na(year)) %>%
+  pivot_longer(cols = c(math_p, stats_p, prog_p, test_p, clin_p)) %>%
   ggplot(
-    aes(name, value, color = is_ib_alumni)
-    ) +
+    aes(name, value, color = one_year_bioinf)
+  ) +
   geom_boxplot(outliers = FALSE) +
   geom_point(
     alpha = .3,
     position = position_jitterdodge(
-    jitter.width = 0.3,
-    jitter.height = 0,
-    # dodge.width = 0.5
-  )) +
-  facet_wrap(~ year, scales = "free") +
+      jitter.width = 0.3,
+      jitter.height = 0,
+      # dodge.width = 0.5
+    )
+  ) +
+  facet_wrap(~year, scales = "free") +
   labs(caption = "доля балла от максимального")
 ```
 
@@ -594,34 +619,35 @@ gen_info_entry_expelled %>%
 -->
 
 ```{r}
-gen_info_entry_expelled %>% 
+gen_info_entry_expelled %>%
   summarise(
     n = n(),
     .by = c(expelled, year)
-  ) %>% 
+  ) %>%
   pivot_wider(
     names_from = year,
     values_from = n
-  ) %>% 
+  ) %>%
   knitr::kable()
 ```
 
 ```{r}
-gen_info_entry_expelled %>% 
-  filter(!is.na(year)) %>% 
-  pivot_longer(cols = c(math_p, stats_p, prog_p, test_p, clin_p)) %>% 
+gen_info_entry_expelled %>%
+  filter(!is.na(year)) %>%
+  pivot_longer(cols = c(math_p, stats_p, prog_p, test_p, clin_p)) %>%
   ggplot(
     aes(name, value, color = expelled)
-    ) +
+  ) +
   geom_boxplot(outliers = FALSE) +
   geom_point(
     alpha = .3,
     position = position_jitterdodge(
-    jitter.width = 0.3,
-    jitter.height = 0,
-    # dodge.width = 0.5
-  )) +
-  facet_wrap(~ year, scales = "free") +
+      jitter.width = 0.3,
+      jitter.height = 0,
+      # dodge.width = 0.5
+    )
+  ) +
+  facet_wrap(~year, scales = "free") +
   labs(caption = "доля балла от максимального")
 ```
 
@@ -631,18 +657,16 @@ gen_info_entry_expelled %>%
 ```{r}
 #| label: entry-final-join
 
-courses %>% 
-  select(id, year_ = year, course, full_name) %>% 
-  mutate(year__ = (year_ - 2000),
-         year___ = year__ + 1,
-         .after = year_) %>% 
-  unite(col = "year", year__, year___, sep = "/") %>% 
-  select(-year_) %>% 
+courses %>%
+  select(id, year_ = year, course, full_name) %>%
+  mutate(year__ = (year_ - 2000), year___ = year__ + 1, .after = year_) %>%
+  unite(col = "year", year__, year___, sep = "/") %>%
+  select(-year_) %>%
   full_join(
     final_grades,
     join_by(id == course_id)
-  ) %>% 
-  rename(course_id = id) %>% 
+  ) %>%
+  rename(course_id = id) %>%
   full_join(
     entry_test_scores_sums,
     join_by(stud_id == id, year)
@@ -654,72 +678,73 @@ courses %>%
 #| code-summary: "Функция для визуализации корреляционной матрицы"
 
 cor_entry_test_scores_sums <- function(ds, yr, adj = "BH", show.sig = FALSE) {
-  ds %>% 
-    filter(year == yr) %>% 
+  ds %>%
+    filter(year == yr) %>%
     select(
       stud_id,
-      course, 
-      score, 
-      en_math = math, 
-      en_stats = stats, 
-      en_prog = prog, 
+      course,
+      score,
+      en_math = math,
+      en_stats = stats,
+      en_prog = prog,
       en_clin = clin
-      ) %>% 
+    ) %>%
     pivot_wider(
       names_from = course,
       values_from = score
-    ) %>% 
-    select(-stud_id) %>% 
+    ) %>%
+    select(-stud_id) %>%
     corr.test(adjust = "BH") -> entry_final_cor
-  
-  entry_final_cor$r %>% 
-      as_tibble(rownames = "itemx") %>% 
-      pivot_longer(
-        cols = -itemx,
-        names_to = "itemy",
-        values_to = "r"
-        ) %>% 
-      full_join(
-        entry_final_cor$p %>% 
-          as_tibble(rownames = "itemx") %>% 
-          pivot_longer(
-            cols = -itemx,
-            names_to = "itemy",
-            values_to = "p"
-            )
-      ) %>% 
-      # mutate(
-      #   across(
-      #     itemx:itemy,
-      #     \(x) x %>% factor(levels = c("math", "stats", "prog", "clin"), ordered = TRUE)
-      #   )
-      # ) %>% 
-      mutate(
-        sig = p < .05
-      ) %>% 
-      {
-        if (show.sig) mutate(., r = ifelse(sig, r, NA)) else .
-      } %>% 
-      ggplot(
-        aes(itemx, itemy, fill = r)
-      ) +
-      geom_tile() +
-      geom_text(
-        aes(label = scales::number(r, accuracy = 0.01)), 
-        size = 4
-        ) +
-      guides(fill = "none") +
-      scale_fill_gradient2(
-        low = "salmon", 
-        high = "royalblue", 
-        mid = "white",
-        na.value = "gray95"
-        ) +
-      labs(
-        x = "", y = "",
-        subtitle = paste0("Год: ", yr)
-        ) +
-      theme(axis.text.x = element_text(angle = 90))
+
+  entry_final_cor$r %>%
+    as_tibble(rownames = "itemx") %>%
+    pivot_longer(
+      cols = -itemx,
+      names_to = "itemy",
+      values_to = "r"
+    ) %>%
+    full_join(
+      entry_final_cor$p %>%
+        as_tibble(rownames = "itemx") %>%
+        pivot_longer(
+          cols = -itemx,
+          names_to = "itemy",
+          values_to = "p"
+        )
+    ) %>%
+    # mutate(
+    #   across(
+    #     itemx:itemy,
+    #     \(x) x %>% factor(levels = c("math", "stats", "prog", "clin"), ordered = TRUE)
+    #   )
+    # ) %>%
+    mutate(
+      sig = p < .05
+    ) %>%
+    {
+      if (show.sig) mutate(., r = ifelse(sig, r, NA)) else .
+    } %>%
+    ggplot(
+      aes(itemx, itemy, fill = r)
+    ) +
+    geom_tile() +
+    geom_text(
+      aes(label = scales::number(r, accuracy = 0.01)),
+      size = 4
+    ) +
+    guides(fill = "none") +
+    scale_fill_gradient2(
+      low = "salmon",
+      high = "royalblue",
+      mid = "white",
+      na.value = "gray95"
+    ) +
+    labs(
+      x = "",
+      y = "",
+      subtitle = paste0("Год: ", yr)
+    ) +
+    theme(axis.text.x = element_text(angle = 90))
 }
 ```
 
