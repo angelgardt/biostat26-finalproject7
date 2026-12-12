@@ -378,7 +378,7 @@ clin <- map2(
     clin_max = 10
   )
 
-# в 2021 другой формат хранения (нет id)
+# в 2024 другой формат хранения (нет id)
 clin_24 <- read_excel(gen_files[4], sheet = 1, cell_cols(c(1, 2))) |>
   rename_with(~"id", .cols = 1) |>
   right_join(
@@ -395,11 +395,11 @@ clin_24 <- read_excel(gen_files[4], sheet = 1, cell_cols(c(1, 2))) |>
   mutate(clin_max = 10)
 
 # в 2021 другой формат хранения (по вкладкам дня сдачи)
-clin_21_day1 <- read_excel(files[1], sheet = 2) |>
+clin_21_day1 <- read_excel(entrance_files[1], sheet = 2) |>
   select(entry_test_names["id"], clin = `Клиническое исследование Q2`) |>
   filter(!if_all(-id, is.na))
 
-clin_21 <- read_excel(files[1], sheet = 1) |>
+clin_21 <- read_excel(entrance_files[1], sheet = 1) |>
   select(entry_test_names["id"], clin = `Клиническое исследование Q2`) |>
   filter(!if_all(-id, is.na)) |>
   bind_rows(clin_21_day1) |>
@@ -843,13 +843,21 @@ clean_unnamed <- function(df) {
 }
 ```
 
+```{r final-grades-files}
+final_grades_files <- entrance_files
+final_grades_files[
+  2
+] <- "harmonized_data_short/Дипломы_2022_23_анонимизированные.xlsx"
+final_grades_files[4] <- "harmonized_data_short/2024_25/02_Успеваемость.xlsx"
+```
+
 ```{r final-grades-21}
 courses_21 <- courses |>
   filter(year == 2021) |>
   select(id, full_name) |>
   mutate(new_name = as.character(id))
 
-final_grades_21 <- read_excel(files[1], sheet = 3, trim_ws = T) |>
+final_grades_21 <- read_excel(final_grades_files[1], sheet = 3, trim_ws = T) |>
 
   select(id_renaming, courses_21 |> pull(full_name))
 
@@ -885,6 +893,7 @@ final_grades_21 <- final_grades_21 |>
 process_grades <- function(
   filename,
   sheet,
+  n_excel_rows = Inf,
   all_courses,
   curr_year,
   max_score_5,
@@ -904,7 +913,12 @@ process_grades <- function(
     )
   )
 
-  final_grades <- read_excel(filename, sheet = sheet, trim_ws = T)
+  final_grades <- read_excel(
+    filename,
+    sheet = sheet,
+    trim_ws = T,
+    n_max = n_excel_rows
+  )
 
   final_grades <- final_grades |>
     clean_unnamed() |>
@@ -950,17 +964,12 @@ process_grades <- function(
 
 
 ```{r final-grades-geq22}
-final_grades_files <- entrance_files
-final_grades_files[
-  2
-] <- "harmonized_data_short/Дипломы_2022_23_анонимизированные.xlsx"
-final_grades_files[4] <- "harmonized_data_short/2024_25/02_Успеваемость.xlsx"
-
 industrial_biostat <- courses |> filter(course == "industr_biostat") |> pull(id)
 
 final_grades_22 <- process_grades(
   final_grades_files[2],
   1,
+  22,
   courses,
   2022,
   "биостатистика|Специфика|Многофакт|проект",
@@ -970,6 +979,7 @@ final_grades_22 <- process_grades(
 final_grades_23 <- process_grades(
   final_grades_files[3],
   4,
+  28,
   courses,
   2023,
   "Специфика|ТВ|проект",
@@ -979,6 +989,7 @@ final_grades_23 <- process_grades(
 final_grades_24 <- process_grades(
   final_grades_files[4],
   4,
+  35,
   courses,
   2024,
   "ТВ|Многофакторный|Методология|Визуал|Управление|Научный",
@@ -988,13 +999,14 @@ final_grades_24 <- process_grades(
 final_grades_25 <- process_grades(
   final_grades_files[5],
   5,
+  34,
   courses,
   2025,
   "ТВ|Многофакторный|Методология|Визуал|Управление|выборки|Научный",
   industrial_biostat
 )
-
 ```
+
 
 ```{r final-grades-join}
 final_grades <- final_grades_21 |>
@@ -1115,9 +1127,9 @@ hw_readpar_21 <- tibble(
     "regulatory",
     "data_auto",
     "data_viz",
-    "tv",
-    "stats",
-    "multivar",
+    "tv", # ??? 3 первых ДЗ из ТВ + стат
+    "stats", # ??? 3 последних ДЗ из ТВ + стат
+    "stats", # ??? ANOVA
     "stat_prog",
     "medical_data"
   ),
@@ -1311,13 +1323,13 @@ hw <- years |>
 hw <- hw |>
   mutate(
     score = case_when(
-      course_id == 7 ~ round(score * 100),
-      course_id == 22 ~ round(score * 25),
+      course_id == 7 ~ round(score * 100), # data_auto (2021)
+      course_id == 22 ~ round(score * 25), # regulatory (2023)
       .default = score
     ),
     max_score = case_when(
-      course_id == 7 ~ as.integer(100),
-      course_id == 22 ~ as.integer(25),
+      course_id == 7 ~ as.integer(100), # data_auto (2021)
+      course_id == 22 ~ as.integer(25), # regulatory (2023)
       .default = max_score
     )
   )
@@ -1336,6 +1348,8 @@ hw |>
     - В tv_stats аж 6 ДЗ. Мб часть из них multivar? 
     - В anova (multivar) 2 ДЗ, в дипломе его нет.
     - В дипломе нет ebm, anova. Среди ДЗ есть.
+      - ebm -> regulatory 
+      - anova -> stats?
     - Машинное Обучение, Управление данными, Исследование биоэквивалентности, Колич. планирование исследований есть на скриншоте, нет в данных. 
 - 2022:
   - Нет stat_prog?
