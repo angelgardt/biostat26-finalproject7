@@ -202,32 +202,44 @@ df_events <- df_events |>
 ```{r categorize-events}
 df_events <- df_events |>
   mutate(
-    hard_stat = if_else(str_detect(coalesce(events, ""), "продвинутые"), T, F),
+    hard_stat = if_else(
+      str_detect(coalesce(tolower(events), ""), "продвинутые"),
+      T,
+      F
+    ),
     stat = if_else(
       str_detect(
-        coalesce(events, ""),
+        coalesce(tolower(events), ""),
         "статистическая обработка|по биостат|и медиков"
       ),
       T,
       F
     ),
-    # stats_biomed = if_else(str_detect(tolower(events), "и медиков"), T, F),
-    ngs = if_else(str_detect(coalesce(events, ""), "данных ngs"), T, F),
+    ngs = if_else(
+      str_detect(coalesce(tolower(events), ""), "данных ngs|генов"),
+      T,
+      F
+    ),
     workshops = if_else(
-      str_detect(coalesce(events, ""), "школ|институт биоинформатики"),
+      str_detect(coalesce(tolower(events), ""), "школ|институт биоинформатики"),
       T,
       F
     ),
     online_courses = if_else(
-      str_detect(coalesce(events, ""), "курс|лайн|online|stepik"),
+      str_detect(coalesce(tolower(events), ""), "лайн|online|stepik|степик"),
       T,
       F
     ),
-    lectures = if_else(str_detect(coalesce(events, ""), "лектори|ibre"), T, F)
+    lectures = if_else(
+      str_detect(coalesce(tolower(events), ""), "лектори|ibre"),
+      T,
+      F
+    )
   ) |>
   rename(raw_events = events, one_year_bioinf = is_alu) |>
   relocate(raw_events, .after = last_col())
 ```
+
 
 ```{r separate-raw-n-parsed-events}
 df_raw_events <- df_events |> select(id, raw_events)
@@ -497,7 +509,6 @@ entry_test_sum_scores <- bind_rows(results$entry_test_sum) |> arrange(id)
 ```
 
 
-
 ```{r clin-score}
 clin_sheet <- c(
   "Творческое задание",
@@ -560,7 +571,8 @@ clin <- clin_21 |>
 
 ```{r test-clin-scores_join}
 entry_summed_scores <- entry_test_sum_scores |>
-  left_join(clin, by = c("id"))
+  full_join(clin, by = c("id")) |>
+  arrange(id)
 ```
 
 ## Краткое описание
@@ -1151,6 +1163,30 @@ final_grades_25 <- process_grades(
 )
 ```
 
+```{r manual-add-na-final}
+final_grades_22 <- final_grades_22 |>
+  pivot_wider(
+    id_cols = "stud_id",
+    names_from = course_id,
+    values_from = c(score, max_score),
+    names_sep = "-"
+  ) |>
+  right_join(
+    entry_summed_scores |>
+      select("stud_id" = id) |>
+      filter(str_detect(stud_id, "2022_")),
+    by = "stud_id"
+  ) |>
+  pivot_longer(
+    cols = -stud_id,
+    names_to = c(".value", "course_id"),
+    names_sep = "-"
+  ) |>
+    mutate(course_id = as.integer(course_id)) |> 
+    arrange(stud_id)
+  
+```
+
 
 ```{r final-grades-join}
 final_grades <- final_grades_21 |>
@@ -1161,6 +1197,7 @@ final_grades <- final_grades_21 |>
 
 final_grades |> sample_n(6)
 ```
+
 
 - Расчет выборки/Колич. планирование, Анализ биоэквивалентности, Спец разделы биостатистики, Практикум по индустр. были в 2021 и 2022?
 - ML в 21, 22, 25? Нет
@@ -1282,7 +1319,7 @@ hw_readpar_21 <- tibble(
   max = list(
     25,
     5,
-    100,
+    1, # 1, но оценка в долях от 1
     c(1, 1),
     rep(100, 3),
     rep(100, 3),
@@ -1312,7 +1349,7 @@ hw_readpar_22 <- tibble(
   max = list(
     c(100, 100, 100),
     c(100, 1),
-    1, # 1, но оценка в долях от 1
+    100,
     100,
     c(1, 1),
     c(100, 100),
