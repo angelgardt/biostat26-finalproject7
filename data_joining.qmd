@@ -1182,9 +1182,9 @@ final_grades_22 <- final_grades_22 |>
     names_to = c(".value", "course_id"),
     names_sep = "-"
   ) |>
-    mutate(course_id = as.integer(course_id)) |> 
-    arrange(stud_id)
-  
+  mutate(course_id = as.integer(course_id)) |>
+  arrange(stud_id)
+
 ```
 
 
