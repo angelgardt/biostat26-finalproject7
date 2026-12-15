@@ -25,7 +25,8 @@ website:
         - eda_21_22.qmd
         - eda24-25.qmd
         - eda_25-26.qmd
-        - eda_template.qmd
+        # - eda_template.qmd
+        - eda_template_revised.qmd
     - section: "DAG"
       contents:
         - dag-nglgrdt.qmd
@@ -33,6 +34,13 @@ website:
     - section: "Data-joining"
       contents: 
         - data_joining.qmd
+
+code-fold: true
+code-summary: "Код"
+
+execute: 
+  warning: false
+
 format:
   html:
     html:
