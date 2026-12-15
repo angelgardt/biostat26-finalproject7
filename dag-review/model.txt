@@ -1,0 +1,88 @@
+# 1 · До отбора
+Year Год набора
+Stream Поток и календарь набора | Year
+Rules Требования и сроки аттестации | Year
+Form Версия вступительного теста | Year Stream
+Role Работа и этап образования | Year
+Past Прежнее обучение статистике и в ИБ | Role
+Research Опыт исследований | Role
+Med Клиническое мышление | Research Role
+Math Вероятность и статистика | Past Research
+Digital Цифровые навыки | Role
+R Навыки R и обработки данных | Digital Past Research
+Need Своя исследовательская задача | Research Role
+Value Ожидаемая польза курса | Need Role
+Aut Личный интерес и принятые цели | Need
+Press Внешнее давление и требования | Role
+SRL Навык планирования и самоконтроля | Past
+Conf Уверенность в решении задач | Math R Past
+Anx Тревога перед статистикой | Conf Math Press Value
+Work Смены, работа и основная учёба | Role
+Care Нагрузка по уходу за близкими
+Support Помощь семьи и работодателя | Role
+Money Финансовая доступность обучения | Role Support
+Access Компьютер и связь | Money
+Time Реально доступные часы | Work Care Support
+Cost Ожидаемые затраты сил и времени | Time Money Rules
+Prep Подготовка к отбору | Time Value Aut SRL
+Test Балл теста Stepik | Form Math R Prep Anx Access
+Task Балл творческого задания | Med Research Prep Form Math
+Admit Предложено место | Test Task Year
+Enroll Зачисление в когорту | Admit Money Time Value Cost Aut
+# 2 · Устройство курса
+Schedule Расписание и плотность дедлайнов | Year Stream
+Zone Часовой пояс
+Fit Совместимость с прямым эфиром | Zone Schedule Work Care
+Tech Помощь с установкой и записями | Year
+Ready Рабочая среда R и доступ к материалам | Tech Access Digital R
+Examples Разобранные примеры и снятие подсказок | Year
+Cases Подлинные медицинские задачи | Year
+Align Согласование целей, практики и рубрик | Rules Year
+Spacing Отложенные задания на воспроизведение | Year
+Staff Доступность преподавателей | Year Stream
+Climate Безопасность обсуждения ошибок | Staff
+Policy Предложен разбор с повторной сдачей | Year Stream
+# 3 · До первой контрольной точки
+Start Начало занятий | Enroll Time Fit Ready Cost Aut Press
+Plan План учебных сессий | SRL Time Schedule Conf Value Aut
+Fat Утомление | Work Care Schedule
+Attend Участие в занятиях или разбор записей | Start Plan Fit Ready Fat Anx
+Load Перегрузка при совмещении кода и статистики | Math R Med Examples Ready Fat Attend
+Relevance Узнавание своей задачи в кейсе | Need Cases Med Attend
+Ask Обращение за помощью | Climate Load Anx Attend Staff
+Practice Самостоятельная практика до первого ДЗ | Attend Plan Ask Load Relevance Conf Time
+K1 Навык к первому ДЗ | Math R Practice
+Send Первая сдача в срок | Practice Time Ready SRL Load Start
+Mark Оценка первой попытки, если сдана | K1 Send Align
+# 4 · После первой попытки
+Feedback Получен конкретный разбор до следующего ДЗ | Policy Staff Send Mark Ask
+Use Исправление ошибки в коде или выводе | Feedback Time SRL Policy K1
+Conf2 Обновлённая самоэффективность | Conf Mark Feedback Use
+Anx2 Тревога после первой попытки | Anx Mark Conf2 Press
+Shock Новые смены, болезнь или семейные события | Work Care
+Time2 Доступные часы во второй части | Time Shock Schedule
+Debt Накопленные долги по ДЗ | Mark Send Use Rules Time2
+Persist Продолжение работы после первого блока | Start Debt Conf2 Anx2 Time2 Relevance Aut Press Cost
+Repeat Повторная практика без подсказок | Persist Spacing Use Time2 SRL Conf2 Anx2
+Kcode Воспроизводимая обработка данных в R | R K1 Repeat Use
+Kstat Выбор модели и проверка допущений | Math K1 Repeat Use
+Kmed Интерпретация эффекта и смещений | Med Research Cases Repeat Kstat
+# 5 · Параллельная работа и аттестация
+Team Состав и исходные навыки группы | Year Role Stream
+Scope Сложность проекта и готовность данных | Year Team
+Mentor Доступность куратора | Staff Scope
+Coord Согласование ролей и встреч | Team Fit Time2 Climate Mentor
+Hours Время на проект | Persist Time2 Coord Debt
+HWtime Время на оставшиеся ДЗ | Persist Time2 Hours Debt
+HW Выполнены обязательные ДЗ по правилам года | HWtime Debt Kcode Kstat Rules Persist Align Exit
+Product Качество группового анализа | Hours Scope Mentor Team Coord Kcode Kstat Kmed
+Show Участие в защите | Persist Coord Shock Anx2 Hours Exit
+Pass Проект зачтён слушателю | Product Show Rules Align
+Exit Досрочное прекращение до аттестации | Persist Shock Debt Start
+Y Успешное завершение к сроку | HW Pass Exit Rules
+# 6 · Что попадает в данные
+Archive Полнота ведомостей и кодировка | Year
+Flag Записанный статус expelled | Exit Y Archive
+Observed Есть итоговый балл | Show Exit Archive
+Grade Записанный балл проекта | Product Show Observed Align Rules
+Transfer Индивидуальный перенос на новую задачу | Kcode Kstat Kmed Hours
