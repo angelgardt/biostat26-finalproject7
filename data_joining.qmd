@@ -601,9 +601,11 @@ entry_summed_scores |>
 courses <- tibble(
   course = character(),
   year = integer(),
-  joined = character(),
-  consists_of = character(),
-  full_name = character()
+  curr_join = character(),
+  general_join = character(),
+  consists_of = list(),
+  full_name = character(),
+  required = logical()
 )
 
 courses <- courses |>
@@ -611,375 +613,571 @@ courses <- courses |>
   add_row(
     course = "regulatory",
     year = 2021,
-    joined = "regulatory",
-    consists_of = "ebm",
-    full_name = "Методология и регуляторика"
+    curr_join = "regulatory",
+    general_join = "regulatory",
+    full_name = "Методология и регуляторика",
+    required = T
   ) |>
-  # add_row(
-  #   course = "ebm",
-  #   year = 2021,
-  #   joined = "ebm",
-  #   included_in = "regulatory",
-  #   full_name = "Методология доказательной медиц"
-  # ) |>
+  add_row(
+    course = "ebm",
+    year = 2021,
+    curr_join = "regulatory",
+    general_join = "ebm",
+    full_name = "Методология доказательной медиц",
+    required = T
+  ) |>
   add_row(
     course = "medical_data",
     year = 2021,
-    joined = "medical_data",
-    full_name = "Клинико-лабораторная диагностика"
+    curr_join = "medical_data",
+    general_join = "ebm",
+    full_name = "Клинико-лабораторная диагностика",
+    required = T
   ) |>
   add_row(
-    course = "tv",
+    course = "tv", # первые 5 ДЗ
     year = 2021,
-    joined = "tv_stats",
-    full_name = "Теория вероятностей"
+    curr_join = "tv",
+    general_join = "tv_stats",
+    full_name = "Теория вероятностей",
+    required = T
   ) |>
   add_row(
-    course = "stats",
+    course = "stats", # последнее 1 ДЗ
     year = 2021,
-    joined = "tv_stats",
-    consists_of = "multivar",
-    full_name = "Методы биостатистики"
+    curr_join = "stats",
+    general_join = "tv_stats",
+    full_name = "Методы биостатистики",
+    required = T
+  ) |>
+  add_row(
+    course = "anova",
+    year = 2021,
+    curr_join = "stats",
+    general_join = "multivar",
+    full_name = "Множественные сравнения и ANOVA",
+    required = T
   ) |>
   add_row(
     course = "data_viz",
     year = 2021,
-    joined = "data_viz",
-    full_name = "Визуализация биомедицинских данных в R"
+    curr_join = "data_viz",
+    general_join = "data_viz",
+    full_name = "Визуализация биомедицинских данных в R",
+    required = T
   ) |>
   add_row(
     course = "stat_prog",
     year = 2021,
-    joined = "stat_prog",
-    full_name = "Основы программирования на SAS"
+    curr_join = "stat_prog",
+    general_join = "data_manag",
+    full_name = "Основы программирования на SAS",
+    required = T
   ) |>
   add_row(
     course = "data_auto",
     year = 2021,
-    joined = "data_auto",
-    full_name = "Автоматизация обработки данных в R"
+    curr_join = "data_auto",
+    general_join = "data_auto",
+    full_name = "Автоматизация обработки данных в R",
+    required = T
   ) |>
   add_row(
     course = "research",
     year = 2021,
-    joined = "research",
-    full_name = "Исследовательский проект"
+    curr_join = "research",
+    full_name = "Исследовательский проект",
+    required = T
   ) |>
+  # Управление данными, МО, Биоэк, Колич. заслушаны
+  add_row(
+    course = "data_manag",
+    year = 2021,
+    curr_join = "data_manag",
+    general_join = "data_manag",
+    full_name = "Управление данными",
+    required = F
+  ) |>
+  add_row(
+    course = "machine_learn",
+    year = 2021,
+    curr_join = "machine_learn",
+    general_join = "machine_learn",
+    full_name = "Машинное обучение в медицине",
+    required = F
+  ) |>
+  add_row(
+    course = "bioeq",
+    year = 2021,
+    curr_join = "bioeq",
+    general_join = "bioeq",
+    full_name = "Исследование биоэквивалентности",
+    required = F
+  ) |>
+  add_row(
+    course = "sample_size",
+    year = 2021,
+    curr_join = "sample_size",
+    general_join = "sample_size",
+    full_name = "Количественное планирование исследований",
+    required = F
+  ) |>
+
   # 2022
   add_row(
     course = "ebm",
     year = 2022,
-    joined = "ebm",
-    full_name = "1. Методология доказательной медицины"
+    curr_join = "ebm",
+    general_join = "ebm",
+    full_name = "1. Методология доказательной медицины",
+    required = T
   ) |>
   add_row(
     course = "regulatory",
     year = 2022,
-    joined = "regulatory",
-    full_name = "2. Основы регуляторики"
+    curr_join = "regulatory",
+    general_join = "regulatory",
+    full_name = "2. Основы регуляторики",
+    required = T
   ) |>
   add_row(
     course = "tv_stats",
     year = 2022,
-    joined = "tv_stats",
-    full_name = "3. Теория вероятностей и биостатистика"
+    curr_join = "tv_stats",
+    general_join = "tv_stats",
+    full_name = "3. Теория вероятностей и биостатистика",
+    consists_of = list(c("survival", "sample_size")),
+    required = T
   ) |>
   add_row(
     course = "medical_data",
     year = 2022,
-    joined = "medical_data",
-    full_name = "4. Специфика медицинских данных"
+    curr_join = "medical_data",
+    general_join = "ebm",
+    full_name = "4. Специфика медицинских данных",
+    required = T
   ) |>
   add_row(
     course = "data_manag",
     year = 2022,
-    joined = "data_manag",
-    full_name = "5. Управления данными"
+    curr_join = "data_manag",
+    general_join = "data_manag",
+    full_name = "5. Управления данными",
+    required = T
   ) |>
   add_row(
     course = "data_auto",
     year = 2022,
-    joined = "data_auto",
-    consists_of = "stat_prog",
-    full_name = "6. Автоматизация обработки данных"
+    curr_join = "data_auto",
+    general_join = "data_auto",
+    consists_of = list(c("stat_prog")),
+    full_name = "6. Автоматизация обработки данных",
+    required = T
   ) |>
   add_row(
     course = "data_viz",
     year = 2022,
-    joined = "data_viz",
-    full_name = "7. Визуализация биомедицинских данных"
+    curr_join = "data_viz",
+    general_join = "data_viz",
+    full_name = "7. Визуализация биомедицинских данных",
+    required = T
   ) |>
   add_row(
     course = "multivar",
     year = 2022,
-    joined = "multivar",
-    full_name = "8. Многофакторный анализ"
-  ) |>
-  add_row(
-    course = "bioeq",
-    year = 2022,
-    joined = "bioeq",
-    full_name = "9. Анализ биоэквивалентности"
-  ) |>
-  add_row(
-    course = "machine_learn",
-    year = 2022,
-    joined = "machine_learn",
-    full_name = "10. Машинное обучение в медицине"
+    curr_join = "multivar",
+    general_join = "multivar",
+    full_name = "8. Многофакторный анализ",
+    required = T
   ) |>
   add_row(
     course = "industr_biostat",
     year = 2022,
-    joined = "industr_biostat",
-    full_name = "11. Практикум по индустриальной биостатистике"
+    curr_join = "industr_biostat",
+    general_join = "industr_biostat",
+    full_name = "11. Практикум по индустриальной биостатистике",
+    required = T
   ) |>
   add_row(
     course = "research",
     year = 2022,
-    joined = "research",
-    full_name = "Оценка за научный проект"
+    curr_join = "research",
+    general_join = "research",
+    full_name = "Оценка за научный проект",
+    required = T
+  ) |>
+
+  # Биоэквивалентность, МО заслушаны
+  add_row(
+    course = "bioeq",
+    year = 2022,
+    curr_join = "bioeq",
+    general_join = "bioeq",
+    full_name = "9. Анализ биоэквивалентности",
+    required = F
+  ) |>
+  add_row(
+    course = "machine_learn",
+    year = 2022,
+    curr_join = "machine_learn",
+    general_join = "machine_learn",
+    full_name = "10. Машинное обучение в медицине",
+    required = F
   ) |>
 
   # 2023
   add_row(
     course = "ebm",
     year = 2023,
-    joined = "ebm",
-    full_name = "Методология доказательной медицины"
+    curr_join = "ebm",
+    general_join = "ebm",
+    full_name = "Методология доказательной медицины",
+    required = T
   ) |>
   add_row(
     course = "regulatory",
     year = 2023,
-    joined = "regulatory",
-    full_name = "Основы регуляторики"
+    curr_join = "regulatory",
+    general_join = "regulatory",
+    full_name = "Основы регуляторики",
+    required = T
   ) |>
   add_row(
     course = "medical_data",
     year = 2023,
-    joined = "medical_data",
-    full_name = "Специфика медицинских данных"
-  ) |>
-  add_row(
-    course = "bioeq",
-    year = 2023,
-    joined = "bioeq",
-    full_name = "Анализ биоэквивалентности"
+    curr_join = "medical_data",
+    general_join = "ebm",
+    full_name = "Специфика медицинских данных",
+    required = T
   ) |>
   add_row(
     course = "multivar",
     year = 2023,
-    joined = "multivar",
-    full_name = "Многофакторный анализ"
+    curr_join = "multivar",
+    general_join = "multivar",
+    full_name = "Многофакторный анализ",
+    required = T
   ) |>
   add_row(
     course = "data_manag",
     year = 2023,
-    joined = "data_manag",
-    full_name = "Управления данными"
+    curr_join = "data_manag",
+    general_join = "data_manag",
+    full_name = "Управления данными",
+    required = T
   ) |>
   add_row(
     course = "data_viz",
     year = 2023,
-    joined = "data_viz",
-    full_name = "Визуализация данных"
+    curr_join = "data_viz",
+    general_join = "data_viz",
+    full_name = "Визуализация данных",
+    required = T
   ) |>
   add_row(
     course = "data_auto",
     year = 2023,
-    joined = "data_auto",
-    full_name = "Автоматизация обработки данных в R"
-  ) |>
-  add_row(
-    course = "machine_learn",
-    year = 2023,
-    joined = "machine_learn",
-    full_name = "Машинное обучение в медицине"
+    curr_join = "data_auto",
+    general_join = "data_auto",
+    full_name = "Автоматизация обработки данных в R",
+    required = T
   ) |>
   add_row(
     course = "tv_stats",
     year = 2023,
-    joined = "tv_stats",
-    full_name = "ТВ и биостатистика"
-  ) |>
-  add_row(
-    course = "industr_biostat",
-    year = 2023,
-    joined = "industr_biostat",
-    full_name = "Практикум по индустриальной биостатистике"
-  ) |>
-  add_row(
-    course = "research",
-    year = 2023,
-    joined = "research",
-    full_name = "Научный проект"
+    curr_join = "tv_stats",
+    general_join = "tv_stats",
+    consists_of = list(c("survival")),
+    full_name = "ТВ и биостатистика",
+    required = T
   ) |>
   add_row(
     course = "sample_size",
     year = 2023,
-    joined = "sample_size",
-    full_name = "Методы рассчёта выборки"
+    curr_join = "sample_size",
+    general_join = "sample_size",
+    full_name = "Методы рассчёта выборки",
+    required = F #FIXME
   ) |>
   add_row(
     course = "biostat_add",
     year = 2023,
-    joined = "biostat_add",
-    full_name = "Специальные разделы биостатистики"
+    curr_join = "biostat_add",
+    general_join = "biostat_add",
+    full_name = "Специальные разделы биостатистики",
+    required = F #FIXME
   ) |>
+  add_row(
+    course = "industr_biostat",
+    year = 2023,
+    curr_join = "industr_biostat",
+    general_join = "industr_biostat",
+    full_name = "Практикум по индустриальной биостатистике",
+    required = T
+  ) |>
+  add_row(
+    course = "research",
+    year = 2023,
+    curr_join = "research",
+    general_join = "research",
+    full_name = "Научный проект",
+    required = T
+  ) |>
+
+  # Биоэк, МО заслушаны
+  add_row(
+    course = "bioeq",
+    year = 2023,
+    curr_join = "bioeq",
+    general_join = "bioeq",
+    full_name = "Анализ биоэквивалентности",
+    required = F
+  ) |>
+  add_row(
+    course = "machine_learn",
+    year = 2022,
+    curr_join = "machine_learn",
+    general_join = "machine_learn",
+    full_name = "Машинное обучение в медицине",
+    required = F
+  ) |>
+
   # 2024
   add_row(
     course = "tv_stats",
     year = 2024,
-    joined = "tv_stats",
-    full_name = "ТВ и биостатистика"
+    curr_join = "tv_stats",
+    general_join = "tv_stats",
+    consists_of = list(c("survival")),
+    full_name = "ТВ и биостатистика",
+    required = T
   ) |>
   add_row(
     course = "multivar",
     year = 2024,
-    joined = "multivar",
-    full_name = "Многофакторный анализ"
+    curr_join = "multivar",
+    general_join = "multivar",
+    full_name = "Многофакторный анализ",
+    required = T
   ) |>
   add_row(
     course = "ebm",
     year = 2024,
-    joined = "ebm",
-    consists_of = "medical_data",
-    full_name = "Методология доказательной медицины"
+    curr_join = "ebm",
+    general_join = "ebm",
+    full_name = "Методология доказательной медицины",
+    required = T
+  ) |>
+  add_row(
+    course = "medical_data",
+    year = 2024,
+    curr_join = "ebm",
+    general_join = "ebm",
+    full_name = "Специфика мед данных",
+    required = T
   ) |>
   add_row(
     course = "data_viz",
     year = 2024,
-    joined = "data_viz",
-    full_name = "Визуализация данных"
+    curr_join = "data_viz",
+    general_join = "data_viz",
+    full_name = "Визуализация данных",
+    required = T
   ) |>
   add_row(
     course = "data_manag",
     year = 2024,
-    joined = "data_manag",
-    consists_of = "stat_prog",
-    full_name = "Управление данными"
+    curr_join = "data_manag",
+    general_join = "data_manag",
+    full_name = "Управление данными",
+    required = T
+  ) |>
+  add_row(
+    course = "stat_prog",
+    year = 2024,
+    curr_join = "data_manag",
+    general_join = "data_manag",
+    full_name = "Статистическое программирование",
+    required = T
   ) |>
   add_row(
     course = "regulatory",
     year = 2024,
-    joined = "regulatory",
-    full_name = "Основы регуляторики"
+    curr_join = "regulatory",
+    general_join = "regulatory",
+    full_name = "Основы регуляторики",
+    required = T
   ) |>
   add_row(
     course = "data_auto",
     year = 2024,
-    joined = "data_auto",
-    full_name = "Автоматизация обработки данных"
+    curr_join = "data_auto",
+    general_join = "data_auto",
+    full_name = "Автоматизация обработки данных",
+    required = T
   ) |>
   add_row(
     course = "sample_size",
     year = 2024,
-    joined = "sample_size",
-    full_name = "Методы рассчёта выборки"
-  ) |>
-  add_row(
-    course = "machine_learn",
-    year = 2024,
-    joined = "machine_learn",
-    full_name = "Машинное обучение\n в медицине"
-  ) |>
-  add_row(
-    course = "bioeq",
-    year = 2024,
-    joined = "bioeq",
-    full_name = "Анализ биоэквивалентности"
+    curr_join = "sample_size",
+    general_join = "sample_size",
+    full_name = "Методы рассчёта выборки",
+    required = T
   ) |>
   add_row(
     course = "biostat_add",
     year = 2024,
-    joined = "biostat_add",
-    full_name = "Специальные разделы биостатистики"
+    curr_join = "biostat_add",
+    general_join = "biostat_add",
+    full_name = "Специальные разделы биостатистики",
+    required = F #FIXME
   ) |>
   add_row(
     course = "industr_biostat",
     year = 2024,
-    joined = "industr_biostat",
-    full_name = "Практикум по индустриальной биостатистике"
+    curr_join = "industr_biostat",
+    general_join = "industr_biostat",
+    full_name = "Практикум по индустриальной биостатистике",
+    required = T
   ) |>
   add_row(
     course = "research",
     year = 2024,
-    joined = "research",
-    full_name = "Научный проект"
+    curr_join = "research",
+    general_join = "research",
+    full_name = "Научный проект",
+    required = T
   ) |>
+
+  # МО, Биоэк заслушаны
+  add_row(
+    course = "machine_learn",
+    year = 2024,
+    curr_join = "machine_learn",
+    general_join = "machine_learn",
+    full_name = "Машинное обучение\n в медицине",
+    required = F
+  ) |>
+  add_row(
+    course = "bioeq",
+    year = 2024,
+    curr_join = "bioeq",
+    general_join = "bioeq",
+    full_name = "Анализ биоэквивалентности",
+    required = F
+  ) |>
+
   # 2025
   add_row(
     course = "tv_stats",
     year = 2025,
-    joined = "tv_stats",
-    full_name = "1. ТВ и биостатистика"
+    curr_join = "tv_stats",
+    general_join = "tv_stats",
+    full_name = "1. ТВ и биостатистика",
+    required = T
   ) |>
   add_row(
     course = "multivar",
     year = 2025,
-    joined = "multivar",
-    full_name = "2. Многофакторный анализ"
+    curr_join = "multivar",
+    general_join = "multivar",
+    full_name = "2. Многофакторный анализ",
+    required = T
   ) |>
   add_row(
     course = "ebm",
     year = 2025,
-    joined = "ebm",
-    consists_of = "medical_data",
-    full_name = "3. Методология доказательной медицины"
+    general_join = "ebm",
+    full_name = "3. Методология доказательной медицины",
+    required = T
+  ) |>
+  add_row(
+    course = "medical_data",
+    year = 2025,
+    curr_join = "ebm",
+    general_join = "ebm",
+    full_name = "Специфика мед данных",
+    required = T
   ) |>
   add_row(
     course = "data_viz",
     year = 2025,
-    joined = "data_viz",
-    full_name = "4. Визуализация данных"
+    curr_join = "data_viz",
+    general_join = "data_viz",
+    full_name = "4. Визуализация данных",
+    required = T
   ) |>
   add_row(
     course = "data_manag",
     year = 2025,
-    joined = "data_manag",
-    consists_of = "stat_prog",
-    full_name = "5. Управление данными"
+    curr_join = "data_manag",
+    general_join = "data_manag",
+    full_name = "5. Управление данными",
+    required = T
+  ) |>
+  add_row(
+    course = "stat_prog",
+    year = 2025,
+    curr_join = "data_manag",
+    general_join = "data_manag",
+    full_name = "Статистическое программирование",
+    required = T
   ) |>
   add_row(
     course = "sample_size",
     year = 2025,
-    joined = "sample_size",
-    full_name = "6. Методы расчёта выборки"
+    curr_join = "sample_size",
+    general_join = "sample_size",
+    full_name = "6. Методы расчёта выборки",
+    required = T
   ) |>
   add_row(
     course = "regulatory",
     year = 2025,
-    joined = "regulatory",
-    full_name = "7. Основы регуляторики"
+    curr_join = "regulatory",
+    general_join = "regulatory",
+    full_name = "7. Основы регуляторики",
+    required = T
   ) |>
   add_row(
     course = "data_auto",
     year = 2025,
-    joined = "data_auto",
-    full_name = "8. Автоматизация обработки данных"
+    curr_join = "data_auto",
+    general_join = "data_auto",
+    full_name = "8. Автоматизация обработки данных",
+    required = T
   ) |>
   add_row(
     course = "bioeq",
     year = 2025,
-    joined = "bioeq",
-    full_name = "9. Анализ биоэквивалентности"
+    curr_join = "bioeq",
+    general_join = "bioeq",
+    full_name = "9. Анализ биоэквивалентности",
+    required = F #FIXME
   ) |>
   add_row(
     course = "biostat_add",
     year = 2025,
-    joined = "biostat_add",
-    full_name = "10. Специальные разделы биостатистики"
+    curr_join = "biostat_add",
+    general_join = "biostat_add",
+    full_name = "10. Специальные разделы биостатистики",
+    required = F #FIXME
   ) |>
   add_row(
     course = "industr_biostat",
     year = 2025,
-    joined = "industr_biostat",
-    full_name = "11. Практикум по индустриальной биостатистике"
+    curr_join = "industr_biostat",
+    general_join = "industr_biostat",
+    full_name = "11. Практикум по индустриальной биостатистике",
+    required = T
   ) |>
   add_row(
     course = "research",
     year = 2025,
-    joined = "research",
-    full_name = "12. Научный проект"
+    curr_join = "research",
+    general_join = "research",
+    full_name = "12. Научный проект",
+    required = T
   ) |>
 
   mutate(year = as.integer(year)) |>
@@ -987,7 +1185,8 @@ courses <- courses |>
   as_tibble()
 
 
-courses |> slice_sample(n = 5)
+courses
+# |> slice_sample(n = 5)
 ```
 
 ```{r}
@@ -1015,7 +1214,7 @@ final_grades_files[4] <- "harmonized_data_short/2024_25/02_Успеваемос�
 ```
 
 ```{r final-grades-21}
-#TODO: список дисциплин-исключений, которых нет в ведомости. Надо перенести оценку из ДЗ 
+#TODO: список дисциплин-исключений, которых нет в ведомости. Надо перенести оценку из ДЗ
 # Если ДЗ одно, то прям-таки обратная процедура внесению "final_grades"
 courses_21 <- courses |>
   filter(year == 2021) |>
@@ -1312,7 +1511,6 @@ process_hw <- function(hw_readpars, courses, year, filename) {
 
 ```{r hw_readpar_21}
 #TODO: с добавлением курсов номера все поедут
-
 
 hw_readpar_21 <- tibble(
   course = c(
