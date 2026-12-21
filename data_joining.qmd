@@ -336,7 +336,7 @@ general_info
 ```{r}
 general_info |>
   filter(!(id %in% c("2024_25-033", "2025_26-032"))) |>
-  write.csv("data/joined/general_info.csv", row.names = FALSE)
+  write_excel_csv("data/joined/general_info.csv")
 ```
 
 # 2. Оценки входного тестирования
@@ -376,6 +376,8 @@ entry_test_names <- c(
   "prog_6" = "Задачи на программирование Q6",
   "prog_7" = "Задачи на программирование Q7"
 )
+
+id_renaming <- entry_test_names["id"]
 
 entry_test_names_25 <- c(
   "id" = "ID учащегося",
@@ -589,15 +591,15 @@ entry_summed_scores <- entry_test_sum_scores |>
     
 
 ```{r}
-entry_test_scores |>  
+entry_test_scores |>
   filter(!(id %in% c("2024_25-033", "2025_26-032"))) |>
-  write.csv("data/joined/entrance/entry_test_scores.csv", row.names = FALSE)
+  write_excel_csv("data/joined/entrance/entry_test_scores.csv")
 entry_test_days |>
   filter(!(id %in% c("2024_25-033", "2025_26-032"))) |>
-  write.csv("data/joined/entrance/entry_test_days.csv", row.names = FALSE)
+  write_excel_csv("data/joined/entrance/entry_test_days.csv")
 entry_summed_scores |>
   filter(!(id %in% c("2024_25-033", "2025_26-032"))) |>
-  write.csv("data/joined/entrance/entry_summed_scores.csv", row.names = FALSE)
+  write_excel_csv("data/joined/entrance/entry_summed_scores.csv")
 ```
 
 
@@ -653,7 +655,7 @@ all_expelled <- expelled_21 |> bind_rows(expelled)
 ```{r}
 all_expelled |>
   filter(!(id %in% c("2024_25-033", "2025_26-032"))) |>
-  write.csv("data/joined/is_expelled.csv", row.names = FALSE)
+  write_excel_csv("data/joined/is_expelled.csv")
 ```
 ## Краткое описание таблиц
 
@@ -1448,7 +1450,6 @@ process_hw <- function(hw_readpars, courses, year, filename) {
     ) |>
     select(stud_id = id, course_id, req, hw_raw, hw_num, score, max_score)
 }
-
 ```
 
 ```{r hw_readpar_21}
@@ -1888,9 +1889,12 @@ combine_hw_final <- function(
 
 ```{r hw-23-24-25}
 years <- c(2021, 2022, 2023, 2024, 2025)
-hw_files <- final_grades_files
+
+hw_files <- entrance_files
 hw_files[1] <- "harmonized_data_short/ДЗ_2021_22_анонимизированные.xlsx"
-hw_files[2] <- "harmonized_data_short/2022_23/02_Успеваемость_обновл.xlsx"
+# hw_files[2] <- "harmonized_data_short/2022_23/02_Успеваемость_обновл.xlsx" # уже в entrance
+hw_files[4] <- "harmonized_data_short/2024_25/02_Успеваемость.xlsx"
+print(hw_files)
 
 hw <- years |>
   set_names() |>
@@ -1921,66 +1925,258 @@ hw <- hw |>
     )
   )
 ```
+## Оценки из диплома, которых не хватает во вкладках ДЗ
+
+```{r final-grades-files}
+final_grades_files <- entrance_files
+final_grades_files[
+  2
+] <- "harmonized_data_short/Дипломы_2022_23_анонимизированные.xlsx"
+final_grades_files[4] <- "harmonized_data_short/2024_25/02_Успеваемость.xlsx"
+```
+
 
 ```{r hw-from-diploma}
 #TODO
+
+# curr_courses <- courses |> filter(year == year)
+
+# max_scores <- tibble(course = col_names, max_score = max_score) |>
+#   mutate(course_id = curr_courses$id[match(course, curr_courses$course)]) |>
+#   select(max_score, course_id)
+
+# df <- read_excel(
+#   file,
+#   sheet = sheet,
+#   n_max = 23,
+#   col_names = TRUE,
+#   .name_repair = "minimal",
+#   range = cell_limits(c(1, 1), c(nrows, cols[2])),
+#   col_types = c(
+#     "text",
+#     rep("skip", as.integer(cols[1] - 2)),
+#     rep("guess", length(cols))
+#   )
+# )
+
+# df <- setNames(df, c("stud_id", course_ids)) |>
+#   mutate(across(-stud_id, as.character)) |>
+#   pivot_longer(
+#     cols = !stud_id,
+#     names_to = "course_id",
+#     values_to = "score"
+#   ) |>
+#   mutate(
+#     score_num = suppressWarnings(as.numeric(score)),
+#     score = case_when(
+#       !is.na(score_num) & between(score_num, 1, 5) ~ score_num,
+#       (score == "Stepik") & course_id %in% as.character(challege_ids) ~ 3,
+#       (score == "зачёт") & course_id %in% as.character(challege_ids) ~ 4,
+#       (str_detect(score, "отлично")) &
+#         course_id %in% as.character(challege_ids) ~ 5,
+#       score == "зачёт" ~ 1,
+#       score %in% c("A", "А") ~ 5,
+#       score %in% c("B", "В") ~ 4.5,
+#       score %in% c("C", "С") ~ 4,
+#       score == "D" ~ 3.5,
+#       score %in% c("E", "Е") ~ 3,
+#       .default = NA
+#     )
+#   ) |>
+#   select(-score_num) |>
+#   mutate(course_id = as.integer(course_id)) |>
+#   left_join(max_scores, by = c("course_id")) |>
+#   mutate(
+#     req = T,
+#     hw_raw = "final_grade",
+#     hw_num = 1L
+#   )
+
+# df
 ```
+
+```{r}
+year <- 2021
+tibble(
+  stud_id = unique(
+    hw |> filter(str_detect(stud_id, as.character(year))) |> pull(stud_id)
+  )
+)
+```
+
+```{r}
+challege_ids <- courses |>
+  filter(course == "industr_biostat") |>
+  pull(id)
+
+read_final_grades <- function(
+  file,
+  sheet,
+  yr,
+  col_names,
+  max_score,
+  nrows,
+  cols
+  # challege_ids = challege_ids,
+  # courses = courses,
+  # hw
+) {
+  curr_courses <- courses |> filter(year == yr)
+
+  max_scores <- tibble(course = col_names, max_score = max_score) |>
+    mutate(course_id = curr_courses$id[match(course, curr_courses$course)]) |>
+    select(max_score, course_id)
+
+  if (length(cols) == 1) {
+    # один столбец: text + skip до него + guess
+    col_types <- c(
+      "text",
+      rep("skip", as.integer(cols - 2)),
+      "guess"
+    )
+    right <- cols
+  } else {
+    # два столбца: text + skip + guess + skip + guess
+    col_types <- c(
+      "text",
+      rep("skip", as.integer(cols[1] - 2)),
+      "guess",
+      rep("skip", max(0L, as.integer(cols[2] - cols[1] - 1))),
+      "guess"
+    )
+    right <- cols[2]
+  }
+
+  df <- read_excel(
+    file,
+    sheet = sheet,
+    col_names = TRUE,
+    .name_repair = "minimal",
+    range = cell_limits(c(1, 1), c(nrows, right)),
+    col_types = col_types
+  )
+
+  df <- setNames(df, c("stud_id", max_scores$course_id)) |>
+    full_join(
+      tibble(
+        stud_id = unique(
+          hw |> filter(str_detect(stud_id, as.character(yr))) |> pull(stud_id)
+        )
+      ),
+      by = "stud_id"
+    ) |>
+    mutate(across(-stud_id, as.character)) |>
+    pivot_longer(
+      cols = !stud_id,
+      names_to = "course_id",
+      values_to = "score"
+    ) |>
+    mutate(
+      score_num = suppressWarnings(as.numeric(score)),
+      score = case_when(
+        !is.na(score_num) ~ score_num, # & between(score_num, 1, 5)
+        (score == "Stepik") & course_id %in% as.character(challege_ids) ~ 3,
+        (score == "зачёт") & course_id %in% as.character(challege_ids) ~ 4,
+        (str_detect(score, "отлично")) &
+          course_id %in% as.character(challege_ids) ~ 5,
+        score == "зачёт" ~ 1,
+        score %in% c("A", "А") ~ 5,
+        score %in% c("B", "В") ~ 4.5,
+        score %in% c("C", "С") ~ 4,
+        score == "D" ~ 3.5,
+        score %in% c("E", "Е") ~ 3,
+        .default = NA
+      )
+    ) |>
+    select(-score_num) |>
+    mutate(course_id = as.integer(course_id)) |>
+    left_join(max_scores, by = "course_id") |>
+    mutate(
+      req = T,
+      hw_raw = "final_grade",
+      hw_num = 1L
+    )
+
+  df
+}
+```
+
+```{r}
+args <- tibble(
+  yr = 2021:2025,
+  file = final_grades_files,
+  sheet = c(3, 1, 4, 4, 5),
+  cols = list(
+    10,
+    c(13, 14),
+    c(15, 17),
+    20,
+    19
+  ),
+  nrows = c(NA_integer_, 23, rep(NA_integer_, 3)),
+  col_names = list(
+    "research",
+    c("industr_biostat", "research"),
+    c("industr_biostat", "research"),
+    "industr_biostat",
+    "industr_biostat"
+  ),
+  max_score = list(100, c(5, 5), c(5, 5), 5, 5),
+)
+
+
+hw_from_diploma <- args |>
+  pmap(\(yr, file, sheet, cols, nrows, col_names, max_score) {
+    read_final_grades(
+      file = file,
+      sheet = sheet,
+      yr = yr,
+      col_names = col_names,
+      max_score = max_score,
+      nrows = nrows,
+      cols = cols
+    )
+  }) |>
+  list_rbind()
+```
+
+```{r}
+all_hw <- hw |>
+  bind_rows(hw_from_diploma) |>
+  arrange(stud_id, course_id)
+```
+
+## Удаление студентов, отказавшихся от участия
 
 ```{r hw-del-no-participants}
-hw <- hw |>
+all_hw <- all_hw |>
   filter(!(stud_id %in% c("2024_25-033", "2025_26-032")))
 ```
-
+## Проверка NA в обязательных ДЗ
 
 ```{r check-hw-consistency}
-hw |>
+all_hw |>
   left_join(all_expelled, by = c("stud_id" = "id")) |>
   filter((req == T) & is.na(score) & (expelled == F))
 ```
 
+## Запись
 
 ```{r}
-hw |>
-  write.csv("data/joined/hw_grades.csv", row.names = FALSE)
+all_hw |>
+  write_excel_csv("data/joined/hw_grades.csv")
 ```
 
 1. **hw_grades** - Оценки за ДЗ. Если по дисциплине нет вкладки с ДЗ, оценка берется из аттестата с пометкой `hw_raw = final_grade`
-    - stud_id, course_id (ссылка на courses), hw_raw, hw_num (No. ДЗ внутри дисциплины), score, max_score
+    - stud_id, course_id (ссылка на courses), req (обязательность ДЗ), hw_raw, hw_num (No. ДЗ внутри дисциплины), score, max_score
         - hw_raw содержит доп.информацию о ДЗ (сроки, тип или факт того, что оценка взята из аттестата)
-`NB`
-- 2021:
-    - В tv_stats аж 6 ДЗ. Мб часть из них multivar? 
-    - В anova (multivar) 2 ДЗ, в дипломе его нет.
-    - В дипломе нет ebm, anova. Среди ДЗ есть.
-      - ebm -> regulatory 
-      - anova -> stats?
-    - Машинное Обучение, Управление данными, Исследование биоэквивалентности, Колич. планирование исследований есть на скриншоте, нет в данных. 
-- 2022:
-  - data_auto consists_of stat_prog
-- 2023:
-  - Нет stat_prog!
-  - ?зачет = if_else(итоговая оценка > 60, 1, 0)
-  - итоговая оценка = среднее(оценки за ДЗ из 100 баллов)
-  - regulatory доля от 1, переведена в 25 (как и в других годах)
-- 2024:
-    - stat_prog в data_manag! (Хотя в `Часы и оценки для диплома` нет признаков)
-    - medical_data в ebm
-- 2025:
-    - stat_prog в data_manag!
-    - ? biostat_add == survival?
-    - по ТЕСТУ по regulatory 26 из 25 (утв., что опечатка).
-    - medical_data есть и в ebm, и отдельно (в аттестате только ebm)
 
 
-
-
-# 5. Итоговые оценки
+# 6. Итоговые оценки
 
 ## Извлечение данных
 
 ```{r}
-id_renaming <- entry_test_names["id"]
-
 clean_unnamed <- function(df) {
   bad <- which(grepl("Без заголовка", names(df)))
   bad <- bad[bad > 1] # не первая колонка
@@ -1994,35 +2190,33 @@ clean_unnamed <- function(df) {
 }
 ```
 
-```{r final-grades-files}
-final_grades_files <- entrance_files
-final_grades_files[
-  2
-] <- "harmonized_data_short/Дипломы_2022_23_анонимизированные.xlsx"
-final_grades_files[4] <- "harmonized_data_short/2024_25/02_Успеваемость.xlsx"
-```
 
 ```{r final-grades-21}
 courses_21 <- courses |>
-  filter(year == 2021) |>
-  select(id, full_name) |>
-  mutate(new_name = as.character(id))
+  filter(year == 2021)
+
+header <- read_excel(final_grades_files[1], sheet = 3, n_max = 0)
+present_names <- intersect(courses_21$full_name, names(header))
+
+present_courses <- courses_21 |>
+  filter(full_name %in% present_names) |>
+  select(id, full_name, curr_join) |>
+  rename("new_name" = curr_join)
 
 final_grades_21 <- read_excel(final_grades_files[1], sheet = 3, trim_ws = T) |>
-
-  select(id_renaming, courses_21 |> pull(full_name))
+  select(id_renaming, present_names)
 
 max_score <- tibble(
-  course_id = as.character(courses_21$id),
-  max_score = ifelse(grepl("Клинико-", courses_21$full_name), 1, 100)
+  course_id = as.character(present_courses$id),
+  max_score = ifelse(grepl("Клинико-", present_courses$full_name), 1, 100)
 )
 
 final_grades_21 <- final_grades_21 |>
   rename(stud_id = id) |>
   rename_with(
     ~ ifelse(
-      .x %in% courses_21$full_name,
-      courses_21$new_name[match(.x, courses_21$full_name)],
+      .x %in% present_courses$full_name,
+      present_courses$id[match(.x, present_courses$full_name)],
       .x
     ),
     .cols = everything()
@@ -2035,9 +2229,45 @@ final_grades_21 <- final_grades_21 |>
   ) |>
   left_join(
     max_score,
-    by = c("course_id"),
+    by = c("course_id")
   ) |>
-  mutate(course_id = as.integer(course_id))
+  mutate(
+    course_id = as.integer(course_id),
+    score = if_else(score == 0, NA_real_, score)
+  ) |>
+  left_join(
+    present_courses |> select(course_id = id, "course" = new_name),
+    by = c("course_id")
+  ) |>
+  select(-course_id)
+
+# final_grades_21
+```
+
+```{r lectures-only-21}
+curr_expelled <- all_expelled |> filter(str_detect(id, "2021"))
+curr_courses <- courses |> filter(year == 2021)
+
+lectures_only <- crossing(
+  stud_id = curr_expelled |> pull(id),
+  course = curr_courses |>
+    filter((course == curr_join) & (hw == F)) |>
+    pull(course)
+) |>
+  left_join(
+    curr_expelled,
+    by = c("stud_id" = "id")
+  ) |>
+  mutate(
+    score = if_else(expelled == T, NA_real_, 1),
+    max_score = 1
+  ) |>
+  select(-expelled)
+
+final_grades_21 <-
+  final_grades_21 |>
+  bind_rows(lectures_only) |>
+  arrange(stud_id)
 ```
 
 ```{r final-grades-func}
@@ -2048,17 +2278,24 @@ process_grades <- function(
   all_courses,
   curr_year,
   max_score_5,
+  # all_expelled_,
   challege_ids = c()
 ) {
   curr_courses <- all_courses |>
-    filter(year == curr_year) |>
-    select(id, full_name) |>
-    mutate(new_name = as.character(id))
+    filter(year == curr_year)
+
+  header <- read_excel(filename, sheet = sheet, trim_ws = T, n_max = 0)
+  present_names <- intersect(curr_courses$full_name, names(header))
+
+  present_courses <- curr_courses |>
+    filter(full_name %in% present_names) |>
+    select(id, full_name, curr_join) |>
+    rename("new_name" = curr_join)
 
   max_score <- tibble(
-    course_id = as.character(curr_courses$id),
+    course_id = as.character(present_courses$id),
     max_score = case_when(
-      grepl(max_score_5, curr_courses$full_name) ~ 5,
+      grepl(max_score_5, present_courses$full_name) ~ 5,
       course_id %in% as.character(challege_ids) ~ 5,
       .default = 1
     )
@@ -2073,12 +2310,12 @@ process_grades <- function(
 
   final_grades <- final_grades |>
     clean_unnamed() |>
-    select(id_renaming, curr_courses |> pull(full_name)) |>
+    select(id_renaming, present_names) |>
     rename(stud_id = id) |>
     rename_with(
       ~ ifelse(
-        .x %in% curr_courses$full_name,
-        curr_courses$new_name[match(.x, curr_courses$full_name)],
+        .x %in% present_courses$full_name,
+        present_courses$id[match(.x, present_courses$full_name)],
         .x
       ),
       .cols = everything()
@@ -2093,6 +2330,7 @@ process_grades <- function(
       score_num = suppressWarnings(as.numeric(score)),
       score = case_when(
         !is.na(score_num) & between(score_num, 1, 5) ~ score_num,
+        !is.na(score_num) & (score_num == 0) ~ NA,
         (score == "Stepik") & course_id %in% as.character(challege_ids) ~ 3,
         (score == "зачёт") & course_id %in% as.character(challege_ids) ~ 4,
         (str_detect(score, "отлично")) &
@@ -2108,7 +2346,39 @@ process_grades <- function(
     ) |>
     select(-score_num) |>
     left_join(max_score, by = "course_id") |>
-    mutate(course_id = as.integer(course_id))
+    mutate(
+      course_id = as.integer(course_id),
+      score = if_else(score == 0, NA_real_, score)
+    ) |>
+    left_join(
+      present_courses |> select(course_id = id, "course" = new_name),
+      by = c("course_id")
+    ) |>
+    select(-course_id)
+
+  # curr_expelled <- all_expelled_ |>
+  #   filter(str_detect(id, as.character(curr_year))) |>
+  #   filter(id %in% (final_grades |> distinct(stud_id) |> pull(stud_id)))
+
+  # lectures_only <- crossing(
+  #   stud_id = curr_expelled |> pull(id),
+  #   course = curr_courses |>
+  #     filter((course == curr_join) & (hw == F)) |>
+  #     pull(course)
+  # ) |>
+  #   left_join(
+  #     curr_expelled,
+  #     by = c("stud_id" = "id")
+  #   ) |>
+  #   mutate(
+  #     score = if_else(expelled == T, 0, 1),
+  #     max_score = 1
+  #   ) |>
+  #   select(-expelled)
+
+  final_grades |>
+    # bind_rows(lectures_only) |>
+    arrange(stud_id)
 }
 ```
 
@@ -2160,7 +2430,7 @@ final_grades_25 <- process_grades(
 final_grades_22 <- final_grades_22 |>
   pivot_wider(
     id_cols = "stud_id",
-    names_from = course_id,
+    names_from = course,
     values_from = c(score, max_score),
     names_sep = "-"
   ) |>
@@ -2172,12 +2442,11 @@ final_grades_22 <- final_grades_22 |>
   ) |>
   pivot_longer(
     cols = -stud_id,
-    names_to = c(".value", "course_id"),
+    names_to = c(".value", "course"),
     names_sep = "-"
   ) |>
-  mutate(course_id = as.integer(course_id)) |>
+  # mutate(course_id = as.integer(course_id)) |>
   arrange(stud_id)
-
 ```
 
 
@@ -2199,13 +2468,14 @@ final_grades |> sample_n(6)
 ## Краткое описание
 1. **courses** - Список дисциплин по годам
     - id, course, year, full_name
-        - Характеристики дисциплины конкретного года
-    - joined
-        - Название, которое связывает дисциплины сквозь года. В основном совпадает с  `course`. Исключением являются случаи, когда joined дисциплина в конкретном году была представлена несколькими. Например, в 2021 `course = tv` и `course = stats` имеют общую `joined = tv_stats`. 
-    - consists_of
-        - `joined` дисциплина, которая в конкретном году не была представлена отдельно, но входила в состав другой. Например, в 2021 `ebm` входило в `regulatory`, `regulatory` *consists_of* `ebm`.
+        - Характеристики (под)дисциплины текущего года
+    - curr_join
+      - Дисциплина, в которую входила текущая в текущем году
+    - general_join
+      - Дисциплина, в которую входила текущая в последнем году
+      
 1. **final_grades** - Итоговые оценки
-    - stud_id, course_id (id из **courses**), score, max_score
+    - stud_id, course (curr_course из **courses**), score, max_score
         - зачет - score=0/1 из max_score=1
         - A,B,C,D,E -> 5, 4.5, 4, 3.5, 3 из max_score=5
         - индустриальная биоинформатика: Stepik,зачет,отлично -> 3,4,5 из max_score=5
@@ -2214,6 +2484,6 @@ final_grades |> sample_n(6)
 
 ```{r}
 final_grades |>
-  write.csv("data/joined/final_grades.csv", row.names = FALSE)
+  write_excel_csv("data/joined/final/diploma_grades.csv")
 ```
 

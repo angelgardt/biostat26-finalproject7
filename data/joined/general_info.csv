@@ -1,4 +1,4 @@
-"id","name","year","state","city","job_general_cat","clin_background","sex","age","n_prev_attempts","one_year_bioinf","hard_stat","stat","ngs","workshops","online_courses","lectures","raw_city","raw_status","raw_events"
+﻿"id","name","year","state","city","job_general_cat","clin_background","sex","age","n_prev_attempts","one_year_bioinf","hard_stat","stat","ngs","workshops","online_courses","lectures","raw_city","raw_status","raw_events"
 "2021_22-001","Жемчужный Цветок",2021,"Армения","Ереван","госучреждения",FALSE,"Мужской",NA,0,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,"Ереван","Сотрудник госучреждения","Нет"
 "2021_22-002","Медовый Одуванчик",2021,"Россия","Санкт-Петербург","госучреждения",FALSE,"Женский",NA,0,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,"Санкт-Петербург","Сотрудник госучреждения","Нет"
 "2021_22-003","Лесной Жемчуг",2021,"Россия","Пущино","академия (наука)",FALSE,"Женский",NA,0,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,"Пущино","Сотрудник научно-исследовательской организации","Нет"
