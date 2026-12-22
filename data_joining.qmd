@@ -296,7 +296,55 @@ prev_attempts <- read_excel(
   mutate(n_prev_attempts = as.integer(n_prev_attempts))
 
 ```
+## Из ответов на открытые вопросы
 
+```{r}
+open_q_file <- "harmonized_data_short/short_разметка_анкет_все_потоки.xlsx"
+open_questions <- read_excel(open_q_file, sheet = 1)
+```
+
+```{r}
+open_questions_factored <- open_questions |>
+  select(
+    id = ID,
+    base_educ = "Базовое образование",
+    r_prog = "Опыт R до курса",
+    working = "Совмещал работу и учёбу",
+    goal = "Цель курса",
+    tools = "Инструменты до курса",
+    tools_specified = "Статус перечня инструментов"
+  ) |>
+  mutate(
+    across(-id, ~ na_if(str_trim(str_to_lower(.x)), "не указано")),
+    base_educ = fct_recode(
+      base_educ,
+      math = "математика, статистика и ит",
+      med = "медицина и здравоохранение",
+      bio = "биология и науки о жизни",
+      other = "другое"
+    ),
+    r_prog = fct_recode(
+      r_prog,
+      no = "нет опыта",
+      educ = "только учебные задания",
+      yes = "опыт есть, подробностей нет",
+      full = "применял в работе или исследовании"
+    ),
+    working = fct_recode(
+      working,
+      no = "нет",
+      yes = "да"
+    ),
+    goal = fct_recode(
+      goal,
+      general = "общая цель",
+      certain = "конкретная задача"
+    ),
+    tools_specified = tools_specified |>
+      fct_explicit_na(na_level = "no") |>
+      fct_recode(yes = "перечислены")
+  )
+```
 
 
 ## Объединение
@@ -304,6 +352,7 @@ prev_attempts <- read_excel(
 ```{r}
 general_info <- name_year_city_work_table |>
   left_join(sex_age_table, by = "name") |>
+  left_join(open_questions_factored, by="id") |>
   left_join(prev_attempts, by = "id") |>
   left_join(df_events, by = "id") |>
   left_join(df_raw_city_n_status, by = "id") |>
@@ -319,6 +368,7 @@ general_info
   - id, name, year (год поступления), 
   - state (страна), city (город), job_general_cat, clin_background (T/F): ИИ парсинг 
   - sex, age
+  - base_educ, r_prog, working, goal, tools, tools_specified
   - n_prev_attempts (кол-во предыдущих попыток поступления)
   - мероприятия ИБ:
 
@@ -2071,7 +2121,6 @@ all_hw <- hw |>
 ## Дедлайны из hw_raw (заголовков таблицы)
 
 ```{r}
-
 months_ru <- c(
   янв = 1,
   фев = 2,
@@ -2121,7 +2170,7 @@ all_hw_w_dates <- all_hw |>
       }
     ),
 
-# если месяц не найден по названию — берём из формата d.m
+    # если месяц не найден по названию — берём из формата d.m
     month = if_else(
       is.na(month),
       as.integer(str_match(s, "(\\d{1,2})[.,](\\d{1,2})")[, 3]),
@@ -2139,7 +2188,7 @@ all_hw_w_dates <- all_hw |>
     year = case_when(
       month >= 8 ~ year_base,
       month <= 2 ~ year_base + 1L,
-      .default = NA_integer_  
+      .default = NA_integer_
     ),
 
     deadline = make_date(year, month, day)

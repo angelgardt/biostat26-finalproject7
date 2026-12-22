@@ -24,6 +24,7 @@
       - ИИ парсинг, см. ../restored_structure_cities_job.csv, ../restored_structure_audit.csv
       - За деталями - к Антону :)
   - sex, age (см. ../harmonized_data_short/demographics_at_admission/ПРОЧИТАЙТЕ.md)
+  - base_educ, r_prog, working, goal, tools, tools_specified
   - n_prev_attempts (кол-во предыдущих попыток поступления)
   - мероприятия ИБ:
     | мероприятие | колонка |
