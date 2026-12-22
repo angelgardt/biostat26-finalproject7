@@ -326,7 +326,8 @@ bh_counts <- function(pairs) { # готовим числа для подзаго
     )
 }
 
-plot_cor <- function(pairs, yr, xs, ys, view, counts) { # строим один вариант матрицы по готовым результатам
+plot_cor <- function(pairs, yr, xs, ys, view, counts,
+                     xlab = NULL, ylab = NULL, x_labels = NULL, y_labels = NULL) {
   square <- is.null(ys) # определяем, нужно ли отразить пары относительно диагонали
   compare <- view == "До и после BH" # включаем сравнение двух критериев на третьей вкладке
 
@@ -335,6 +336,7 @@ plot_cor <- function(pairs, yr, xs, ys, view, counts) { # строим один 
   cells <- mutate(pairs, upper = FALSE) # помечаем исходные ячейки как не принадлежащие верхнему треугольнику
   if (square) { # добавляем зеркальные ячейки только для симметричной матрицы
     ys <- xs # согласуем порядок переменных на обеих осях
+    if (is.null(y_labels)) y_labels <- x_labels
     # меняем оси местами и помечаем копии без повторного тестирования
     cells <- bind_rows(cells, rename(pairs, x = y, y = x) %>% mutate(upper = TRUE))
   }
@@ -344,6 +346,19 @@ plot_cor <- function(pairs, yr, xs, ys, view, counts) { # строим один 
   } else if (compare) { # для прямоугольной матрицы поясняем оформление
     # расшифровываем начертание текста и насыщенность заливки
     "Жирный шрифт — после BH · Бледная заливка — только до BH"
+  }
+
+  # Сопоставляем подписи по коду переменной, сохраняя порядок строк при развороте Y.
+  axis_labels <- function(vars, labels) {
+    if (is.null(labels)) return(waiver())
+    if (is.null(names(labels))) {
+      if (length(labels) != length(vars)) stop("Число подписей должно совпадать с числом переменных оси.")
+      names(labels) <- vars
+    }
+    if (anyNA(names(labels)) || any(names(labels) == "") || anyDuplicated(names(labels))) {
+      stop("Укажите уникальные коды переменных для всех подписей оси.")
+    }
+    setNames(coalesce(labels[vars], vars), vars)
   }
 
   cells %>% # берём по одной строке на отображаемую ячейку
@@ -366,6 +381,8 @@ plot_cor <- function(pairs, yr, xs, ys, view, counts) { # строим один 
     ) %>% # передаём подготовленные ячейки в ggplot
     # цветом кодируем r, скрытым ячейкам присваиваем цвет пропуска
     ggplot(aes(x, y, fill = if_else(visible, r, NA_real_))) +
+    scale_x_discrete(labels = axis_labels(xs, x_labels)) +
+    scale_y_discrete(labels = axis_labels(ys, y_labels)) +
     geom_tile(aes(alpha = if_else(faded, .35, 1)), color = "white") + # снижаем непрозрачность бледных ячеек до 35%
     scale_alpha_identity() + # используем заданные значения прозрачности без пересчёта
     geom_text(aes(label = label, fontface = face), # наносим подписи с выбранным начертанием
@@ -374,7 +391,7 @@ plot_cor <- function(pairs, yr, xs, ys, view, counts) { # строим один 
     scale_fill_gradient2(name = "r", low = "royalblue", high = "salmon",
                          mid = "white", limits = c(-1, 1), na.value = "gray95") + # фиксируем диапазон от −1 до 1, белый ноль и серые пропуски
     labs( # добавляем пояснение и итоги проверок
-      x = NULL, y = NULL, caption = note, # убираем названия осей и помещаем пояснение под графиком
+      x = xlab, y = ylab, caption = note,
       # задаём формат подзаголовка для всех режимов
       subtitle = sprintf("Набор %s · Проверено пар %d · Значимых до BH %d · После BH %d",
                          yr, counts$tested, counts$raw, counts$adjusted) # подставляем год и числа уникальных пар до и после BH
@@ -382,7 +399,13 @@ plot_cor <- function(pairs, yr, xs, ys, view, counts) { # строим один 
     theme(axis.text.x = element_text(angle = 90, hjust = 1)) # поворачиваем названия столбцов вертикально
 }
 
-cor_tabs <- function(ds, xs, ys = NULL) { # собираем вкладки раздела и возвращаем статистику по годам
+# xlab и ylab задают названия осей, x_labels и y_labels — подписи переменных.
+# Для симметричной матрицы x_labels по умолчанию действует на обе оси.
+# Пример: cor_tabs(students, entry, "expelled", xlab = "Вступительные испытания",
+#                   x_labels = c(math = "Математика", clin = "ТЗ"),
+#                   y_labels = c(expelled = "Отчисление"))
+cor_tabs <- function(ds, xs, ys = NULL, xlab = NULL, ylab = NULL,
+                     x_labels = NULL, y_labels = NULL) {
   cat("\n::: {.panel-tabset}\n\n") # открываем блок вкладок Quarto
   totals <- list() # создаём список для годовых итогов
   for (yr in sort(unique(ds$year))) { # перебираем наборы в хронологическом порядке
@@ -395,7 +418,8 @@ cor_tabs <- function(ds, xs, ys = NULL) { # собираем вкладки ра
     totals[[as.character(yr)]] <- mutate(counts, year = yr, .before = 1)
     for (view in c("Все", "Значимые", "До и после BH")) { # перебираем три способа отображения тех же пар
       cat("####", yr, view, "\n\n") # создаём заголовок вкладки из года и режима
-      print(plot_cor(pairs, yr, cols, rows, view, counts)) # явно печатаем график внутри цикла
+      print(plot_cor(pairs, yr, cols, rows, view, counts,
+                     xlab = xlab, ylab = ylab, x_labels = x_labels, y_labels = y_labels))
       cat("\n\n") # отделяем рисунок от следующего блока разметки
     }
   }
