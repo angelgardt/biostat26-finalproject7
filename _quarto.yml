@@ -26,11 +26,16 @@ website:
         - eda24-25.qmd
         - eda_25-26.qmd
         # - eda_template.qmd
-        - eda_template_revised.qmd
+        # - eda_template_revised.qmd
+        - eda_template_revised_v2.qmd
+        - eda_predefense.qmd
 
     - section: "Data-joining"
       contents: 
         - data_joining.qmd
+    - section: "DAG"
+      contents:
+        - DAG.qmd
 
 code-fold: true
 code-summary: "Код"
