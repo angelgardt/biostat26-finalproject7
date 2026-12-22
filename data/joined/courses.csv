@@ -1,0 +1,80 @@
+﻿"id","course","year","curr_join","general_join","full_name","hw"
+1,"regulatory",2021,"regulatory","regulatory","Методология и регуляторика",TRUE
+2,"ebm",2021,"regulatory","ebm","Методология доказательной медиц",TRUE
+3,"medical_data",2021,"medical_data","ebm","Клинико-лабораторная диагностика",TRUE
+4,"tv",2021,"tv","tv_stats","Теория вероятностей",TRUE
+5,"stats",2021,"stats","tv_stats","Методы биостатистики",TRUE
+6,"anova",2021,"stats","multivar","Множественные сравнения и ANOVA",TRUE
+7,"data_viz",2021,"data_viz","data_viz","Визуализация биомедицинских данных в R",TRUE
+8,"stat_prog",2021,"stat_prog","data_manag","Основы программирования на SAS",TRUE
+9,"data_auto",2021,"data_auto","data_auto","Автоматизация обработки данных в R",TRUE
+10,"research",2021,"research","research","Исследовательский проект",TRUE
+11,"data_manag",2021,"data_manag","data_manag","Управление данными",FALSE
+12,"machine_learn",2021,"machine_learn","machine_learn","Машинное обучение в медицине",FALSE
+13,"bioeq",2021,"bioeq","bioeq","Исследование биоэквивалентности",FALSE
+14,"sample_size",2021,"sample_size","sample_size","Количественное планирование исследований",FALSE
+15,"ebm",2022,"ebm","ebm","1. Методология доказательной медицины",TRUE
+16,"regulatory",2022,"regulatory","regulatory","2. Основы регуляторики",TRUE
+17,"tv_stats",2022,"tv_stats","tv_stats","3. Теория вероятностей и биостатистика",TRUE
+18,"survival",2022,"tv_stats","tv_stats","Анализ выживаемости",FALSE
+19,"sample_size",2022,"tv_stats","sample_size","Расчет размера выборки",FALSE
+20,"medical_data",2022,"medical_data","ebm","4. Специфика медицинских данных",TRUE
+21,"data_auto",2022,"data_auto","data_auto","6. Автоматизация обработки данных",TRUE
+22,"stat_prog",2022,"data_auto","data_manag","Статистическое программирование",FALSE
+23,"data_viz",2022,"data_viz","data_viz","7. Визуализация биомедицинских данных",TRUE
+24,"anova",2022,"multivar","multivar","Дисперсионный анализ",TRUE
+25,"regression",2022,"multivar","multivar","8. Многофакторный анализ",TRUE
+26,"industr_biostat",2022,"industr_biostat","industr_biostat","11. Практикум по индустриальной биостатистике",TRUE
+27,"research",2022,"research","research","Оценка за научный проект",TRUE
+28,"data_manag",2022,"data_manag","data_manag","5. Управления данными",FALSE
+29,"bioeq",2022,"bioeq","bioeq","9. Анализ биоэквивалентности",FALSE
+30,"machine_learn",2022,"machine_learn","machine_learn","10. Машинное обучение в медицине",FALSE
+31,"ebm",2023,"ebm","ebm","Методология доказательной медицины",TRUE
+32,"regulatory",2023,"regulatory","regulatory","Основы регуляторики",TRUE
+33,"medical_data",2023,"medical_data","ebm","Специфика медицинских данных",TRUE
+34,"anova",2023,"multivar","multivar","Дисперсионный анализ",FALSE
+35,"regression",2023,"multivar","multivar","Многофакторный анализ",TRUE
+36,"data_manag",2023,"data_manag","data_manag","Управления данными",TRUE
+37,"data_viz",2023,"data_viz","data_viz","Визуализация данных",TRUE
+38,"data_auto",2023,"data_auto","data_auto","Автоматизация обработки данных в R",TRUE
+39,"tv",2023,"tv_stats","tv_stats","ТВ",TRUE
+40,"stats",2023,"tv_stats","tv_stats","Биостатистика",TRUE
+41,"sample_size",2023,"sample_size","sample_size","Методы рассчёта выборки",FALSE
+42,"survival",2023,"tv_stats","tv_stats","Анализ выживаемости",FALSE
+43,"biostat_add",2023,"biostat_add","biostat_add","Специальные разделы биостатистики",FALSE
+44,"industr_biostat",2023,"industr_biostat","industr_biostat","Практикум по индустриальной биостатистике",TRUE
+45,"research",2023,"research","research","Научный проект",TRUE
+46,"bioeq",2023,"bioeq","bioeq","Анализ биоэквивалентности",FALSE
+47,"machine_learn",2023,"machine_learn","machine_learn","Машинное обучение в медицине",FALSE
+48,"tv_stats",2024,"tv_stats","tv_stats","ТВ и биостатистика",TRUE
+49,"survival",2024,"tv_stats","tv_stats","Анализ выживаемости",FALSE
+50,"multivar",2024,"multivar","multivar","Многофакторный анализ",TRUE
+51,"ebm",2024,"ebm","ebm","Методология доказательной медицины",TRUE
+52,"medical_data",2024,"ebm","ebm","Специфика мед данных",TRUE
+53,"data_viz",2024,"data_viz","data_viz","Визуализация данных",TRUE
+54,"data_manag",2024,"data_manag","data_manag","Управление данными",TRUE
+55,"stat_prog",2024,"data_manag","data_manag","Статистическое программирование",TRUE
+56,"regulatory",2024,"regulatory","regulatory","Основы регуляторики",TRUE
+57,"data_auto",2024,"data_auto","data_auto","Автоматизация обработки данных",TRUE
+58,"sample_size",2024,"sample_size","sample_size","Методы рассчёта выборки",TRUE
+59,"biostat_add",2024,"biostat_add","biostat_add","Специальные разделы биостатистики",FALSE
+60,"industr_biostat",2024,"industr_biostat","industr_biostat","Практикум по индустриальной биостатистике",TRUE
+61,"research",2024,"research","research","Научный проект",TRUE
+62,"machine_learn",2024,"machine_learn","machine_learn","Машинное обучение
+ в медицине",FALSE
+63,"bioeq",2024,"bioeq","bioeq","Анализ биоэквивалентности",FALSE
+64,"tv_stats",2025,"tv_stats","tv_stats","1. ТВ и биостатистика",TRUE
+65,"survival",2025,"tv_stats","tv_stats","Анализ выживаемости",TRUE
+66,"multivar",2025,"multivar","multivar","2. Многофакторный анализ",TRUE
+67,"ebm",2025,"ebm","ebm","3. Методология доказательной медицины",TRUE
+68,"medical_data",2025,"ebm","ebm","Специфика мед данных",TRUE
+69,"data_viz",2025,"data_viz","data_viz","4. Визуализация данных",TRUE
+70,"data_manag",2025,"data_manag","data_manag","5. Управление данными",TRUE
+71,"stat_prog",2025,"data_manag","data_manag","Статистическое программирование",TRUE
+72,"sample_size",2025,"sample_size","sample_size","6. Методы расчёта выборки",TRUE
+73,"regulatory",2025,"regulatory","regulatory","7. Основы регуляторики",TRUE
+74,"data_auto",2025,"data_auto","data_auto","8. Автоматизация обработки данных",TRUE
+75,"bioeq",2025,"bioeq","bioeq","9. Анализ биоэквивалентности",FALSE
+76,"biostat_add",2025,"biostat_add","biostat_add","10. Специальные разделы биостатистики",FALSE
+77,"industr_biostat",2025,"industr_biostat","industr_biostat","11. Практикум по индустриальной биостатистике",TRUE
+78,"research",2025,"research","research","12. Научный проект",TRUE
