@@ -2172,7 +2172,7 @@ all_hw |>
         - hw_raw содержит доп.информацию о ДЗ (сроки, тип или факт того, что оценка взята из аттестата)
 
 
-# 6. Итоговые оценки
+# 6. Оценки диплома
 
 ## Извлечение данных
 
@@ -2190,6 +2190,7 @@ clean_unnamed <- function(df) {
 }
 ```
 
+### 2021
 
 ```{r final-grades-21}
 courses_21 <- courses |>
@@ -2269,6 +2270,7 @@ final_grades_21 <-
   bind_rows(lectures_only) |>
   arrange(stud_id)
 ```
+### 2022+
 
 ```{r final-grades-func}
 process_grades <- function(
@@ -2356,6 +2358,8 @@ process_grades <- function(
     ) |>
     select(-course_id)
 
+  # не надо добавлять лекционные дисциплины, т.к. они и так есть в ведомостях 2022+
+
   # curr_expelled <- all_expelled_ |>
   #   filter(str_detect(id, as.character(curr_year))) |>
   #   filter(id %in% (final_grades |> distinct(stud_id) |> pull(stud_id)))
@@ -2425,6 +2429,8 @@ final_grades_25 <- process_grades(
   industrial_biostat
 )
 ```
+## Восстановить оценки (NA) для отчисленных в 2022
+Просто нет их строчек
 
 ```{r manual-add-na-final}
 final_grades_22 <- final_grades_22 |>
@@ -2460,10 +2466,229 @@ final_grades <- final_grades_21 |>
 final_grades |> sample_n(6)
 ```
 
+## Проверка числа дисциплин и студентов в ДЗ и в дипломах
 
-- Расчет выборки/Колич. планирование, Анализ биоэквивалентности, Спец разделы биостатистики, Практикум по индустр. были в 2021 и 2022?
-- ML в 21, 22, 25? Нет
-- 2023: что просто с зачетом (+ проект), для того нет вкладки с оценками за ДЗ. Решение - дублировать итоговую оценку как оценку за ДЗ (единственное по конкретной дисциплине).
+```{r}
+hw_stats <- all_hw |>
+  mutate(year = as.integer((str_sub(stud_id, 1, 4)))) |>
+  group_by(year) |>
+  summarise(
+    n_stud = n_distinct(stud_id),
+    n_course = n_distinct(course_id),
+    # одинаковый ли набор курсов у всех студентов года
+    same_courses = n_distinct(
+      stud_id
+    ) ==
+      nrow(distinct(pick(stud_id, course_id))) / n_distinct(course_id),
+    .groups = "drop"
+  )
+
+
+final_stats <- final_grades |>
+  mutate(year = as.integer((str_sub(stud_id, 1, 4)))) |>
+  group_by(year) |>
+  summarise(
+    n_stud = n_distinct(stud_id),
+    n_course = n_distinct(course),
+    # одинаковый ли набор курсов у всех студентов года
+    same_courses = n_distinct(
+      stud_id
+    ) ==
+      nrow(distinct(pick(stud_id, course))) / n_distinct(course),
+    .groups = "drop"
+  )
+
+
+hw_stats |> bind_cols(final_stats |> select(-year), .name_repair = "minimal")
+```
+
+2024: ДЗ по 12 (под)дисциплинам, 13 дисциплин в дипломе.
+2025: ДЗ по 13 (под)дисциплинам, 12 дисциплин в дипломе. 
+
+
+## Итоговые оценки в соответствии с ДЗ 
+В идеале должны совпасть с оценками диплома
+
+```{r}
+hw_to_final <- all_hw |>
+  # mutate(year = as.integer((str_sub(stud_id, 1, 4)))) |>
+  mutate(
+    score_pct = score / max_score,
+    binary_score = if_else(max_score > 1, F, T)
+  ) |>
+  select(-c(hw_raw, hw_num)) |>
+  left_join(
+    courses |> select(-c(full_name, general_join)),
+    by = c("course_id" = "id")
+  )
+
+hw_to_final |> slice_sample(n = 5)
+```
+
+```{r}
+final_grades_by_hw <- hw_to_final |>
+  # group_by(stud_id, curr_join) |>
+  # summarise(mean_score_pct = mean(score_pct, na.rm = TRUE), .groups = "drop")
+
+  group_by(stud_id, curr_join) |>
+  summarise(
+    mean_score_pct = {
+      # Правило 1: если не все binary_score == TRUE, исключаем строки с binary_score == TRUE
+      d <- if (all(binary_score, na.rm = TRUE)) {
+        pick(score_pct, req, binary_score)
+      } else {
+        pick(score_pct, req, binary_score) |> filter(!binary_score)
+      }
+
+      # Правило 2: NA игнорируем только при req == FALSE
+      has_na_req <- any(is.na(d$score_pct) & d$req)
+
+      if (has_na_req) {
+        NA_real_
+      } else {
+        mean(d$score_pct, na.rm = TRUE)
+      }
+    },
+    .groups = "drop"
+  )
+
+nrow(final_grades_by_hw)
+```
+
+
+```{r}
+# lecture_courses <- courses |>
+#   filter((course == curr_join) & (hw == F)) |>
+#   select(course, year, hw)
+# lecture_courses |> slice_sample(n = 5)
+
+curr_lecture_courses <- courses |>
+  group_by(year, curr_join) |>
+  summarise(
+    any_hw = any(hw == T),
+    .groups = "drop_last"
+  ) |>
+  filter(any_hw == F) |>
+  ungroup() |>
+  select("course" = curr_join, year, "hw" = any_hw)
+
+curr_lecture_courses #|> slice_sample(n = 5)
+```
+
+
+```{r}
+final_grades_w_hw <- final_grades |>
+  mutate(score_pct = score / max_score) |>
+  left_join(
+    final_grades_by_hw |> rename("score_hw" = mean_score_pct),
+    by = c("stud_id", "course" = "curr_join")
+  ) |>
+  relocate(course, .after = stud_id) |>
+  mutate(year = as.integer((str_sub(stud_id, 1, 4)))) |>
+  left_join(curr_lecture_courses, by = c("year", "course")) |>
+  mutate(
+    hw = if_else(is.na(hw), T, F),
+    score_hw = if_else(hw == T, score_hw, score_pct)
+  ) |>
+  relocate(year, .before = stud_id)
+```
+
+```{r consistency-check-2}
+final_grades_w_hw |> filter(!is.na(score) & is.na(score_hw) & (hw == T))
+```
+
+
+## Объединенные оценки в соответствии с ДЗ 
+ДЗ перегруппированы так, чтобы получить оценки за дисциплины в соответствии с последним годом
+
+```{r}
+hw_to_general <- all_hw |>
+  mutate(
+    score_pct = score / max_score,
+    binary_score = if_else(max_score > 1, F, T)
+  ) |>
+  select(-c(hw_raw, hw_num)) |>
+  left_join(
+    courses |> select(-c(full_name, curr_join)), # т.е. оставляем general_join
+    by = c("course_id" = "id")
+  )
+
+hw_to_general |> slice_sample(n = 5)
+```
+
+```{r}
+general_final_grades <- hw_to_general |>
+  group_by(stud_id, general_join) |>
+  summarise(
+    mean_score_pct = {
+      # Правило 1: если не все binary_score == TRUE, исключаем строки с binary_score == TRUE
+      d <- if (all(binary_score, na.rm = TRUE)) {
+        pick(score_pct, req, binary_score)
+      } else {
+        pick(score_pct, req, binary_score) |> filter(!binary_score)
+      }
+
+      # Правило 2: NA игнорируем только при req == FALSE
+      has_na_req <- any(is.na(d$score_pct) & d$req)
+
+      if (has_na_req) {
+        NA_real_
+      } else {
+        mean(d$score_pct, na.rm = TRUE)
+      }
+    },
+    hw = any(req == T),
+    .groups = "drop"
+  )
+
+nrow(general_final_grades)
+```
+
+
+```{r}
+general_lecture_courses <- courses |>
+  group_by(year, general_join) |>
+  summarise(
+    any_hw = any(hw == T),
+    .groups = "drop_last"
+  ) |>
+  filter(any_hw == F) |>
+  ungroup() |>
+  select("course" = general_join, year, "hw" = any_hw)
+
+general_lecture_courses #|> slice_sample(n = 5)
+```
+
+
+```{r}
+general_lecture_grades <- final_grades |>
+  mutate(
+    year = as.integer((str_sub(stud_id, 1, 4))),
+    score_pct = score / max_score
+  ) |>
+  inner_join(general_lecture_courses, by = c("year", "course")) |>
+  select(-c(score, max_score))
+general_lecture_grades
+```
+
+```{r}
+general_final_grades_by_hw <- general_final_grades |>
+  mutate(
+    year = as.integer((str_sub(stud_id, 1, 4)))
+  ) |>
+  rename("course" = general_join, score_hw = mean_score_pct) |>
+  bind_rows(general_lecture_grades |> rename(score_hw = score_pct)) |>
+  arrange(stud_id) |>
+  relocate(year, .before = stud_id)
+```
+
+```{r}
+general_final_grades_by_hw |>
+  left_join(all_expelled, by = c("stud_id" = "id")) |>
+  filter((expelled == F) & is.na(score_hw) & (hw == T))
+```
+
+Всё логично, составляющие (medical_data, anova) неожиданно пустые
 
 ## Краткое описание
 1. **courses** - Список дисциплин по годам
@@ -2482,8 +2707,21 @@ final_grades |> sample_n(6)
 
 `NB`: В 2022 за Практикум по индустриальной биостатистике у всех "зачет". Для единообразия с 2023+ в объединенной таблице у всех оценка "4".
 
-```{r}
-final_grades |>
-  write_excel_csv("data/joined/final/diploma_grades.csv")
+```{r final-del-no-participants}
+final_grades_w_hw <- final_grades_w_hw |>
+  filter(!(stud_id %in% c("2024_25-033", "2025_26-032")))
+
+general_final_grades_by_hw <- general_final_grades_by_hw |>
+  filter(!(stud_id %in% c("2024_25-033", "2025_26-032")))
+
 ```
 
+
+```{r}
+final_grades_w_hw |>
+  write_excel_csv("data/joined/final/final_grades_curr_join.csv")
+
+general_final_grades_by_hw |>
+  write_excel_csv("data/joined/final/final_grades_general_join.csv")
+
+```
