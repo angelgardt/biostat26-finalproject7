@@ -10,30 +10,35 @@ execute:
 #| label: pkgs
 #| include: false
 
-library(tidyverse)
+library(tidyverse) # подключаем пакеты для чтения CSV, преобразования таблиц и построения графиков
 ```
 
 ```{r}
 #| label: settings
 #| include: false
 
+# скрываем сообщения о типах столбцов и заменяем NA в таблицах на прочерк
 options(readr.show_col_types = FALSE, knitr.kable.NA = "—")
-theme_set(theme_minimal())
-theme_update(legend.position = "bottom")
+theme_set(theme_minimal()) # задаём минималистичную тему для всех графиков
+theme_update(legend.position = "bottom") # располагаем легенды под графиками
 ```
 
 ```{r}
 #| label: load-data
 #| code-summary: "Загрузка данных"
 
-is_expelled <- read_csv("data/joined/is_expelled.csv")
+is_expelled <- read_csv("data/joined/is_expelled.csv") # читаем статус отчисления каждого студента
+# загружаем ответы на отдельные вопросы теста в длинном формате
 entry_test_scores <- read_csv("data/joined/entrance/entry_test_scores.csv")
+# получаем день сдачи и признак повторной попытки в этом году
 entry_test_days <- read_csv("data/joined/entrance/entry_test_days.csv")
+# читаем баллы и максимумы теста и творческого задания
 entry_summed_scores <- read_csv("data/joined/entrance/entry_summed_scores.csv")
-final_grades <- read_csv("data/joined/final/final_grades.csv")
-courses <- read_csv("data/joined/final/courses.csv")
+final_grades <- read_csv("data/joined/final/final_grades.csv") # загружаем итоговые оценки по студентам и курсам
+courses <- read_csv("data/joined/final/courses.csv") # читаем справочник дисциплин с годами и кодами
+# загружаем баллы за работы вместе с их максимумами и заголовками
 homeworks <- read_csv("data/joined/homeworks/hw_grades.csv")
-general_info <- read_csv("data/joined/general_info.csv")
+general_info <- read_csv("data/joined/general_info.csv") # берём анкеты за основу списка студентов всех наборов
 ```
 
 ## Состав выборки
@@ -47,7 +52,7 @@ general_info <- read_csv("data/joined/general_info.csv")
 #| code-summary: "Проверка ключей и шкал"
 
 # при нарушении хотя бы одного условия останавливаем расчёт до объединения таблиц
-stopifnot(
+stopifnot( # проверяем ключи таблиц и допустимые значения оценок
   !anyNA(general_info$id), # у каждой анкеты есть ID
   !anyDuplicated(general_info$id), # на студента приходится одна анкета
   !anyDuplicated(is_expelled$id), # статус отчисления записан один раз
@@ -74,7 +79,7 @@ add_course <- function(ds) { # общая проверка для диплома
       relationship = "many-to-one" # строка ведомости имеет не более одного курса
     ) -> res # сохраняем результат для проверок
 
-  stopifnot(
+  stopifnot( # проверяем результат присоединения справочника
     !anyNA(res$course), # для каждой оценки найден курс
     nrow(anti_join(res, general_info, by = c("id", "year"))) == 0 # год курса совпадает с набором студента
   )
@@ -82,28 +87,28 @@ add_course <- function(ds) { # общая проверка для диплома
 }
 
 entry_test_scores %>% # пересчитываем итоги по ответам
-  summarise(
+  summarise( # собираем ответы каждого студента в одну строку
     total = sum(score), # при пропуске ответа сумма неизвестна
     items = n(), # каждая строка есть один вопрос
     .by = id # проверяем каждого участника отдельно
-  ) %>%
-  left_join(
+  ) %>% # передаём пересчитанные суммы на сверку
+  left_join( # сохраняем всех участников при добавлении итогов
     entry_summed_scores, # добавляем опубликованный итог и максимум
     by = "id", # сопоставляем результаты по студенту
     relationship = "one-to-one" # строки должны сопоставляться однозначно
   ) -> check_test # сохраняем обе версии итогов
 
-stopifnot(
+stopifnot( # сверяем размер теста и набранные баллы с ведомостью
   all(check_test$items == check_test$test_max), # число вопросов равно максимуму теста
   all(check_test$total == check_test$test_score, na.rm = TRUE) # сравниваем все известные пары сумм
 )
 
 entry_test_scores %>% # формируем показатели для матриц
   mutate(block = str_extract(q, "^[a-z]+")) %>% # тащим блок из префикса вопроса
-  summarise(
+  summarise( # вычисляем долю верных ответов по каждому блоку
     pct = 100 * sum(score) / n(), # делим сумму на число вопросов блока
     .by = c(id, block) # считаем отдельно по студенту и блоку
-  ) %>%
+  ) %>% # передаём результаты по блокам для разворота
   pivot_wider(names_from = block, values_from = pct) -> blocks # по столбцу на блок
 
 add_course(final_grades) %>% # проверяем год и курс каждой оценки
@@ -112,11 +117,11 @@ add_course(final_grades) %>% # проверяем год и курс каждо�
 
 grades %>% # готовим среднюю оценку диплома
   filter(max_score > 1, !is.na(grade)) %>% # берём известные небинарные оценки
-  summarise(
+  summarise( # даём каждому курсу одинаковый вес в среднем балле
     diploma = mean(grade), # считаем средний балл
     n_courses = n(), # считаем вошедшие в среднее дисциплины
     .by = id # возвращаем одну строку на студента
-  ) -> diploma_mean
+  ) -> diploma_mean # сохраняем среднее и число курсов для объединения с анкетами
 ```
 
 
@@ -135,34 +140,38 @@ grades %>% # готовим среднюю оценку диплома
 ```{r}
 #| label: homework-check
 
-add_course(homeworks) %>%
+add_course(homeworks) %>% # проверяем соответствие курсов и годов в ведомости ДЗ
+  # исключаем подстановки из диплома и исследовательский проект
   filter(hw_raw != "final_grade", course != "research") %>%
-  mutate(
-    max_score_raw = max_score,
+  mutate( # готовим шкалы и баллы на уровне отдельной работы
+    max_score_raw = max_score, # сохраняем исходный максимум для проверки изменений
+    # ограничиваем исправление шкалы курсом data_auto набора 2022 года
     max_score = if_else(year == 2022 & course == "data_auto" &
-                          hw_raw == "ДЗ" & max_score_raw == 1,
-                        100, max_score_raw),
-    bonus = pmax(score - max_score, 0),
-    pct = 100 * score / max_score
-  ) -> hw
+                          hw_raw == "ДЗ" & max_score_raw == 1, # уточняем заголовок работы и исходный максимум
+                        100, max_score_raw), # принимаем максимум 100 только для выбранных строк
+    bonus = pmax(score - max_score, 0), # считаем бонусом превышение максимума, пропуск сохраняем
+    pct = 100 * score / max_score # учитываем весь балл, в том числе часть сверх 100%
+  ) -> hw # сохраняем оценки по отдельным работам
 
-stopifnot(
+stopifnot( # проверяем ключ работы и результат пересчёта
+  # исключаем повторную запись той же работы у студента
   !anyDuplicated(hw[c("id", "course_id", "hw_num", "hw_raw", "max_score")]),
-  all(hw$max_score > 0),
-  all(is.na(hw$score) | hw$score >= 0),
-  all(is.na(hw$pct) == is.na(hw$score)),
-  all(hw$pct[hw$bonus > 0 & !is.na(hw$bonus)] > 100)
+  all(hw$max_score > 0), # для каждой работы нужен положительный знаменатель
+  all(is.na(hw$score) | hw$score >= 0), # разрешаем пропуски и любые неотрицательные баллы
+  all(is.na(hw$pct) == is.na(hw$score)), # проверяем, что состав пропусков после пересчёта не изменился
+  all(hw$pct[hw$bonus > 0 & !is.na(hw$bonus)] > 100) # убеждаемся, что бонусные оценки остались выше 100%
 )
 
-hw %>%
-  filter(!is.na(score)) %>%
-  summarise(
-    Оценок = n(), С_бонусом = sum(bonus > 0),
-    Балл = max(score), Процент = max(pct),
+hw %>% # берём работы после проверки шкал
+  filter(!is.na(score)) %>% # считаем только выставленные оценки
+  summarise( # сводим результаты по заданиям
+    Оценок = n(), С_бонусом = sum(bonus > 0), # считаем все оценки и отдельно оценки с бонусом
+    Балл = max(score), Процент = max(pct), # находим наибольший балл и соответствующий процент
+    # различаем работы по набору, курсу, заголовку и обеим шкалам
     .by = c(year, course, hw_raw, max_score_raw, max_score)
-  ) %>%
-  filter(С_бонусом > 0 | max_score_raw != max_score) %>%
-  knitr::kable()
+  ) %>% # переходим от отдельных оценок к группам работ
+  filter(С_бонусом > 0 | max_score_raw != max_score) %>% # оставляем работы с бонусами или исправленным максимумом
+  knitr::kable() # выводим таблицу для проверки шкал
 ```
 
 Среднее за ДЗ даёт одинаковый вес каждой доступной работе, включая
@@ -174,42 +183,52 @@ hw %>%
 ```{r}
 #| label: student-data
 
+# перечисляем шесть признаков участия в мероприятиях ИБ
 events <- c("hard_stat", "stat", "ngs", "workshops", "online_courses", "lectures")
-ib <- c("one_year_bioinf", "any_event", events)
-entry <- c("math", "stats", "prog", "clin")
+ib <- c("one_year_bioinf", "any_event", events) # добавляем годовую программу и общий признак участия
+entry <- c("math", "stats", "prog", "clin") # задаём порядок трёх блоков теста и творческого задания
+# добавляем общий тест, средние по ДЗ и диплому для описательной статистики
 measures <- c(entry, "test", "homework", "diploma")
 
-hw %>%
-  filter(!is.na(pct)) %>%
+hw %>% # берём пересчитанные проценты с бонусами
+  filter(!is.na(pct)) %>% # оставляем работы с известной оценкой
+  # считаем среднее и число оценённых работ каждого студента
   summarise(homework = mean(pct), n_hw = n(), .by = id) -> hw_mean
 
-general_info %>%
+general_info %>% # сохраняем все анкеты, даже если в других таблицах нет совпадения
+  # добавляем статус по ID и проверяем однозначность совпадений
   left_join(is_expelled, by = "id", relationship = "one-to-one") %>%
+  # присоединяем день сдачи и признак двух попыток
   left_join(entry_test_days, by = "id", relationship = "one-to-one") %>%
+  # добавляем суммы и максимумы вступительных испытаний
   left_join(entry_summed_scores, by = "id", relationship = "one-to-one") %>%
-  left_join(blocks, by = "id", relationship = "one-to-one") %>%
-  left_join(hw_mean, by = "id", relationship = "one-to-one") %>%
-  left_join(diploma_mean, by = "id", relationship = "one-to-one") %>%
-  mutate(
-    test = 100 * test_score / test_max,
-    clin = 100 * clin / clin_max,
-    has_grade = !is.na(diploma),
-    diploma = if_else(expelled, NA_real_, diploma),
+  left_join(blocks, by = "id", relationship = "one-to-one") %>% # присоединяем проценты по блокам теста
+  left_join(hw_mean, by = "id", relationship = "one-to-one") %>% # добавляем средний балл и число оценённых ДЗ
+  left_join(diploma_mean, by = "id", relationship = "one-to-one") %>% # добавляем среднее по диплому и число дисциплин
+  mutate( # готовим показатели для анализа на уровне студента
+    test = 100 * test_score / test_max, # нормируем тест на максимум его варианта
+    clin = 100 * clin / clin_max, # выражаем балл за ТЗ в процентах от максимума
+    has_grade = !is.na(diploma), # фиксируем наличие оценки до учёта статуса отчисления
+    diploma = if_else(expelled, NA_real_, diploma), # исключаем балл диплома отчисленных, сохраняя их строки
+    # при отсутствии исходного ответа помечаем признаки ИБ как неизвестные
     across(all_of(c("one_year_bioinf", events)), \(x) if_else(is.na(raw_events), NA, x)),
-    any_event = if_any(all_of(events), \(x) x),
-    cohort = factor(year)
-  ) -> students
+    any_event = if_any(all_of(events), \(x) x), # объединяем шесть мероприятий без годовой программы
+    cohort = factor(year) # кодируем набор как категорию для регрессий
+  ) -> students # сохраняем общую таблицу студентов
 
+# проверяем число строк и полноту статуса отчисления
 stopifnot(nrow(students) == nrow(general_info), !anyNA(students$expelled))
 
-students %>%
-  summarise(
+students %>% # берём весь список студентов
+  summarise( # оцениваем полноту данных по наборам
+    # считаем студентов, отчисленных и участников с баллом теста
     N = n(), Отчислены = sum(expelled), Тест = sum(!is.na(test)),
-    ТЗ = sum(!is.na(clin)), ДЗ = sum(!is.na(homework)),
+    ТЗ = sum(!is.na(clin)), ДЗ = sum(!is.na(homework)), # считаем студентов с оценками за ТЗ и ДЗ
+    # считаем доступные средние по диплому и известные возрасты
     Диплом = sum(!is.na(diploma)), Возраст = sum(!is.na(age)),
-    ИБ = sum(!is.na(raw_events)), .by = year
-  ) %>%
-  knitr::kable()
+    ИБ = sum(!is.na(raw_events)), .by = year # считаем ответы об ИБ отдельно для каждого года
+  ) %>% # передаём по одной строке на набор
+  knitr::kable() # показываем численность и покрытие показателей
 ```
 
 В 2023 году у трёх студентов нет вступительных баллов. Данные о возрасте
@@ -219,10 +238,10 @@ students %>%
 
 ```{r}
 #| label: status-check
-students %>%
-  filter(expelled == has_grade) %>%
-  count(year, expelled, has_grade) %>%
-  knitr::kable()
+students %>% # сопоставляем статус с наличием небинарных оценок
+  filter(expelled == has_grade) %>% # выбираем отчисленных с оценками и неотчисленных без оценок
+  count(year, expelled, has_grade) %>% # считаем оба типа расхождений по годам
+  knitr::kable() # выводим сводку без идентификаторов студентов
 ```
 
 ## Визуализации
@@ -252,110 +271,120 @@ students %>%
 #| label: correlation-functions
 #| code-summary: Попарные корреляции и вкладки по годам
 
-pair_stats <- function(x, y) {
-  keep <- complete.cases(x, y)
-  x <- as.numeric(x[keep])
-  y <- as.numeric(y[keep])
-  n <- length(x)
-  if (n < 3 || sd(x) == 0 || sd(y) == 0) {
-    return(tibble(n, r = NA_real_, p = NA_real_))
+pair_stats <- function(x, y) { # рассчитываем статистики для одной пары признаков
+  keep <- complete.cases(x, y) # отмечаем строки с обоими известными значениями
+  x <- as.numeric(x[keep]) # оставляем полные пары и переводим логические значения в 0 и 1
+  y <- as.numeric(y[keep]) # берём те же строки второго признака в том же порядке
+  n <- length(x) # считаем студентов именно для этой пары
+  if (n < 3 || sd(x) == 0 || sd(y) == 0) { # проверяем размер выборки и изменчивость обоих признаков
+    return(tibble(n, r = NA_real_, p = NA_real_)) # при невозможности теста сохраняем n и пропуски для r и p
   }
-  test <- cor.test(x, y, method = "pearson")
-  tibble(n, r = unname(test$estimate), p = test$p.value)
+  test <- cor.test(x, y, method = "pearson") # проверяем двустороннюю гипотезу о нулевой корреляции Пирсона
+  tibble(n, r = unname(test$estimate), p = test$p.value) # возвращаем число наблюдений, коэффициент и исходное p
 }
 
-cor_pairs <- function(ds, xs, ys = NULL) {
-  square <- is.null(ys)
-  if (square) ys <- xs
-  expand_grid(x = xs, y = ys) %>%
-    filter(!square | match(x, xs) < match(y, ys)) %>%
+cor_pairs <- function(ds, xs, ys = NULL) { # формируем семейство сравнений одного года и раздела
+  square <- is.null(ys) # отсутствие второго списка означает симметричную матрицу
+  if (square) ys <- xs # используем один набор признаков на обеих осях
+  expand_grid(x = xs, y = ys) %>% # перебираем комбинации столбцов и строк матрицы
+    filter(!square | match(x, xs) < match(y, ys)) %>% # в симметричной матрице убираем диагональ и зеркальные повторы
+    # извлекаем два столбца по именам и рассчитываем статистики пары
     mutate(result = map2(x, y, \(a, b) pair_stats(ds[[a]], ds[[b]]))) %>%
-    unnest(result) %>%
-    mutate(
-      q = p.adjust(p, method = "BH", n = sum(!is.na(p))),
-      before = !is.na(p) & p < .05,
-      after = !is.na(q) & q < .05
+    unnest(result) %>% # разворачиваем результат каждой проверки в поля n, r и p
+    mutate( # сопоставляем решения до и после поправки
+      q = p.adjust(p, method = "BH", n = sum(!is.na(p))), # включаем в число проверок BH только вычислимые p
+      before = !is.na(p) & p < .05, # отмечаем исходные p ниже порога 0,05
+      after = !is.na(q) & q < .05 # отмечаем скорректированные p ниже того же порога
     )
 }
 
-bh_counts <- function(pairs) {
-  pairs %>%
-    summarise(
-      tested = sum(!is.na(p)),
-      raw = sum(before),
-      adjusted = sum(after),
-      lost = sum(before & !after),
+bh_counts <- function(pairs) { # готовим числа для подзаголовков и сводной таблицы
+  pairs %>% # берём пары до зеркального отражения
+    summarise( # получаем одну строку на семейство сравнений
+      tested = sum(!is.na(p)), # считаем пары, для которых тест выполнен
+      raw = sum(before), # считаем значимые пары до поправки
+      adjusted = sum(after), # считаем значимые пары после поправки
+      lost = sum(before & !after), # считаем пары, утратившие значимость
+      # делим потери на исходно значимые пары, при нуле оставляем NA
       lost_pct = if (raw > 0) 100 * lost / raw else NA_real_
     )
 }
 
-plot_cor <- function(pairs, yr, xs, ys, view, counts) {
-  square <- is.null(ys)
-  compare <- view == "До и после BH"
+plot_cor <- function(pairs, yr, xs, ys, view, counts) { # строим один вариант матрицы по готовым результатам
+  square <- is.null(ys) # определяем, нужно ли отразить пары относительно диагонали
+  compare <- view == "До и после BH" # включаем сравнение двух критериев на третьей вкладке
 
   # В исходных парах индекс столбца меньше индекса строки.
   # При отсчёте строк сверху вниз это нижний треугольник.
-  cells <- mutate(pairs, upper = FALSE)
-  if (square) {
-    ys <- xs
+  cells <- mutate(pairs, upper = FALSE) # помечаем исходные ячейки как не принадлежащие верхнему треугольнику
+  if (square) { # добавляем зеркальные ячейки только для симметричной матрицы
+    ys <- xs # согласуем порядок переменных на обеих осях
+    # меняем оси местами и помечаем копии без повторного тестирования
     cells <- bind_rows(cells, rename(pairs, x = y, y = x) %>% mutate(upper = TRUE))
   }
 
-  note <- if (compare && square) {
-    "Ниже диагонали — до BH · Выше — после BH"
-  } else if (compare) {
+  note <- if (compare && square) { # выбираем пояснение для режима сравнения
+    "Ниже диагонали — до BH · Выше — после BH" # указываем критерий для каждого треугольника
+  } else if (compare) { # для прямоугольной матрицы поясняем оформление
+    # расшифровываем начертание текста и насыщенность заливки
     "Жирный шрифт — после BH · Бледная заливка — только до BH"
   }
 
-  cells %>%
-    mutate(
-      x = factor(x, xs), y = factor(y, rev(ys)),
-      visible = case_when(
-        view == "Все" ~ TRUE,
-        view == "Значимые" | upper ~ after,
-        TRUE ~ before
-      ),
-      faded = compare & !square & before & !after,
+  cells %>% # берём по одной строке на отображаемую ячейку
+    mutate( # задаём порядок осей и оформление ячеек
+      x = factor(x, xs), y = factor(y, rev(ys)), # разворачиваем уровни Y, чтобы первая строка была сверху
+      visible = case_when( # определяем, для каких пар показывать коэффициент
+        view == "Все" ~ TRUE, # на первой вкладке не фильтруем по значимости
+        view == "Значимые" | upper ~ after, # на второй вкладке и вверху третьей используем критерий BH
+        TRUE ~ before # для оставшихся ячеек сравнения используем исходное p
+      ), # завершаем выбор видимых коэффициентов
+      faded = compare & !square & before & !after, # приглушаем пары, потерявшие значимость в прямоугольной матрице
+      # выделяем жирным пары, прошедшие BH в прямоугольной матрице
       face = if_else(compare & !square & after, "bold", "plain"),
-      label = case_when(
+      label = case_when( # формируем подпись из двух строк
+        # для неопределённой корреляции показываем прочерк и размер выборки
         is.na(r) & (view == "Все" | (compare & !square)) ~ paste0("—\n", n),
-        visible ~ sprintf("%.2f\n%d", r, n),
-        TRUE ~ ""
+        visible ~ sprintf("%.2f\n%d", r, n), # выводим r с двумя знаками и число полных пар под ним
+        TRUE ~ "" # скрытые коэффициенты оставляем без подписи
       )
-    ) %>%
+    ) %>% # передаём подготовленные ячейки в ggplot
+    # цветом кодируем r, скрытым ячейкам присваиваем цвет пропуска
     ggplot(aes(x, y, fill = if_else(visible, r, NA_real_))) +
-    geom_tile(aes(alpha = if_else(faded, .35, 1)), color = "white") +
-    scale_alpha_identity() +
-    geom_text(aes(label = label, fontface = face),
-              size = if (length(xs) > 15) 2.2 else 3.2) +
+    geom_tile(aes(alpha = if_else(faded, .35, 1)), color = "white") + # снижаем непрозрачность бледных ячеек до 35%
+    scale_alpha_identity() + # используем заданные значения прозрачности без пересчёта
+    geom_text(aes(label = label, fontface = face), # наносим подписи с выбранным начертанием
+              size = if (length(xs) > 15) 2.2 else 3.2) + # уменьшаем шрифт при большом числе столбцов
+    # отрицательные связи показываем синим, положительные красным
     scale_fill_gradient2(name = "r", low = "royalblue", high = "salmon",
-                         mid = "white", limits = c(-1, 1), na.value = "gray95") +
-    labs(
-      x = NULL, y = NULL, caption = note,
+                         mid = "white", limits = c(-1, 1), na.value = "gray95") + # фиксируем диапазон от −1 до 1, белый ноль и серые пропуски
+    labs( # добавляем пояснение и итоги проверок
+      x = NULL, y = NULL, caption = note, # убираем названия осей и помещаем пояснение под графиком
+      # задаём формат подзаголовка для всех режимов
       subtitle = sprintf("Набор %s · Проверено пар %d · Значимых до BH %d · После BH %d",
-                         yr, counts$tested, counts$raw, counts$adjusted)
-    ) +
-    theme(axis.text.x = element_text(angle = 90, hjust = 1))
+                         yr, counts$tested, counts$raw, counts$adjusted) # подставляем год и числа уникальных пар до и после BH
+    ) + # переходим к оформлению осей
+    theme(axis.text.x = element_text(angle = 90, hjust = 1)) # поворачиваем названия столбцов вертикально
 }
 
-cor_tabs <- function(ds, xs, ys = NULL) {
-  cat("\n::: {.panel-tabset}\n\n")
-  totals <- list()
-  for (yr in sort(unique(ds$year))) {
-    part <- filter(ds, year == yr)
-    cols <- if (is.function(xs)) xs(part) else xs
-    rows <- if (is.function(ys)) ys(part) else ys
-    pairs <- cor_pairs(part, cols, rows)
-    counts <- bh_counts(pairs)
+cor_tabs <- function(ds, xs, ys = NULL) { # собираем вкладки раздела и возвращаем статистику по годам
+  cat("\n::: {.panel-tabset}\n\n") # открываем блок вкладок Quarto
+  totals <- list() # создаём список для годовых итогов
+  for (yr in sort(unique(ds$year))) { # перебираем наборы в хронологическом порядке
+    part <- filter(ds, year == yr) # ограничиваем анализ студентами одного набора
+    cols <- if (is.function(xs)) xs(part) else xs # получаем столбцы из функции отбора или готового списка
+    rows <- if (is.function(ys)) ys(part) else ys # аналогично выбираем строки, сохраняя NULL для симметричной матрицы
+    pairs <- cor_pairs(part, cols, rows) # один раз рассчитываем все пары для трёх вкладок
+    counts <- bh_counts(pairs) # подсчитываем результаты до отражения матрицы
+    # сохраняем год первым столбцом годовой сводки
     totals[[as.character(yr)]] <- mutate(counts, year = yr, .before = 1)
-    for (view in c("Все", "Значимые", "До и после BH")) {
-      cat("####", yr, view, "\n\n")
-      print(plot_cor(pairs, yr, cols, rows, view, counts))
-      cat("\n\n")
+    for (view in c("Все", "Значимые", "До и после BH")) { # перебираем три способа отображения тех же пар
+      cat("####", yr, view, "\n\n") # создаём заголовок вкладки из года и режима
+      print(plot_cor(pairs, yr, cols, rows, view, counts)) # явно печатаем график внутри цикла
+      cat("\n\n") # отделяем рисунок от следующего блока разметки
     }
   }
-  cat(":::\n\n")
-  invisible(bind_rows(totals))
+  cat(":::\n\n") # закрываем блок вкладок
+  invisible(bind_rows(totals)) # возвращаем сводку без повторной печати под графиками
 }
 ```
 
@@ -367,14 +396,16 @@ cor_tabs <- function(ds, xs, ys = NULL) {
 #| fig-width: 11
 #| fig-height: 10
 
-entry_test_scores %>%
-  left_join(select(students, id, year), by = "id") %>%
+entry_test_scores %>% # начинаем с отдельных ответов на тест
+  left_join(select(students, id, year), by = "id") %>% # добавляем год из анкеты по ID студента
+  # размещаем вопросы по столбцам, оставляя строку на студента
   pivot_wider(names_from = q, values_from = score) -> items
 
-available <- function(ds) {
+available <- function(ds) { # выбираем вопросы, представленные в конкретном наборе
+  # исключаем ID, год и столбцы без единого ответа
   ds %>% select(-id, -year) %>% select(where(\(x) any(!is.na(x)))) %>% names()
 }
-bh_items <- cor_tabs(items, available)
+bh_items <- cor_tabs(items, available) # строим матрицы вопросов и сохраняем итоги BH по годам
 ```
 
 ### Суммарные баллы по блокам и творческое задание
@@ -400,17 +431,17 @@ bh_items <- cor_tabs(items, available)
 ```{r}
 #| label: entry-days-checks
 
-students %>%
-  filter(!is.na(test)) %>%
-  count(year, day, test_max, clin_max) %>%
-  knitr::kable()
+students %>% # берём студентов всех наборов
+  filter(!is.na(test)) %>% # оставляем тех, у кого известен балл теста
+  count(year, day, test_max, clin_max) %>% # считаем участников для каждого сочетания года, дня и максимумов
+  knitr::kable() # выводим таблицу для сравнения шкал по дням
 ```
 
 ```{r}
 #| label: entry-blocks
 #| results: asis
 
-bh_blocks <- cor_tabs(students, entry)
+bh_blocks <- cor_tabs(students, entry) # сравниваем четыре вступительных показателя между собой и сохраняем итоги BH
 ```
 
 
@@ -426,18 +457,19 @@ bh_blocks <- cor_tabs(students, entry)
 #| results: asis
 #| fig-height: 6
 
-bh_ib <- cor_tabs(students, entry, ib)
+bh_ib <- cor_tabs(students, entry, ib) # строим матрицы связей блоков с признаками ИБ и сохраняем итоги BH
 ```
 
 ```{r}
 #| label: entry-long
 
-entry_long <- function(flags) {
-  students %>%
-    select(year, all_of(c(entry, "test", flags))) %>%
+entry_long <- function(flags) { # готовим общий длинный формат для сравнения групп
+  students %>% # берём по одной строке на студента
+    select(year, all_of(c(entry, "test", flags))) %>% # сохраняем год, вступительные показатели и выбранные признаки
+    # переносим имена признаков в flag, а их значения в group
     pivot_longer(all_of(flags), names_to = "flag", values_to = "group") %>%
-    pivot_longer(all_of(c(entry, "test"))) %>%
-    drop_na(group, value)
+    pivot_longer(all_of(c(entry, "test"))) %>% # переносим названия баллов в name, значения в value
+    drop_na(group, value) # удаляем пропуски только для текущей группы и показателя
 }
 ```
 
@@ -448,20 +480,21 @@ entry_long <- function(flags) {
 #| include: false
 
 
-entry_box <- function(flags) {
-  entry_long(flags) %>%
-    ggplot(aes(name, value, color = group)) +
+entry_box <- function(flags) { # задаём функцию сравнения распределений по выбранным признакам
+  entry_long(flags) %>% # готовим по строке на студента, признак и показатель
+    ggplot(aes(name, value, color = group)) + # откладываем баллы по показателям и различаем группы цветом
+    # раздвигаем боксплоты и убираем повторное отображение выбросов
     geom_boxplot(outlier.shape = NA, position = position_dodge(.75)) +
-    geom_point(alpha = .45, size = 1,
-               position = position_jitterdodge(jitter.width = .25,
-                                               dodge.width = .75, seed = 7)) +
-    facet_grid(flag ~ year) +
-    scale_color_discrete(labels = c("Нет", "Да")) +
-    labs(x = NULL, y = "% максимума", color = NULL) +
-    theme(axis.text.x = element_text(angle = 60, hjust = 1))
+    geom_point(alpha = .45, size = 1, # поверх боксплотов показываем все наблюдения
+               position = position_jitterdodge(jitter.width = .25, # слегка смещаем точки по горизонтали внутри группы
+                                               dodge.width = .75, seed = 7)) + # согласуем центры с боксплотами и фиксируем случайное смещение
+    facet_grid(flag ~ year) + # располагаем признаки по строкам и годы по столбцам
+    scale_color_discrete(labels = c("Нет", "Да")) + # подписываем уровни FALSE и TRUE в легенде
+    labs(x = NULL, y = "% максимума", color = NULL) + # указываем единицы балла и убираем лишние заголовки
+    theme(axis.text.x = element_text(angle = 60, hjust = 1)) # наклоняем названия показателей для читаемости
 }
 
-entry_box(c("one_year_bioinf", "any_event"))
+entry_box(c("one_year_bioinf", "any_event")) # сравниваем распределения по годовой программе и остальным мероприятиям
 ```
 
 На дот-плотах одна точка соответствует одному студенту в каждом
@@ -473,32 +506,36 @@ entry_box(c("one_year_bioinf", "any_event"))
 #| fig-height: 9
 #| fig-width: 11
 
-dot_plot <- function(ds, groups) {
-  ds %>%
-    mutate(
-      group = factor(group, levels = groups),
+dot_plot <- function(ds, groups) { # строим дот-плот для двух групп с заданным порядком подписей
+  ds %>% # берём наблюдения с известной группой и баллом
+    mutate( # рассчитываем положение точек внутри каждой группы
+      group = factor(group, levels = groups), # фиксируем порядок групп слева направо
+      # центрируем совпавшие точки и ограничиваем ширину их ряда
       offset = (row_number() - (n() + 1) / 2) * min(.105, .84 / n()),
-      .by = c(year, name, group, value)
-    ) %>%
+      .by = c(year, name, group, value) # считаем совпадения внутри года, показателя, группы и балла
+    ) %>% # сохраняем исходную высоту каждой точки
+    # прибавляем смещение к номеру группы только по горизонтали
     ggplot(aes(as.numeric(group) + offset, value, color = group)) +
-    geom_hline(yintercept = 100, linetype = 2, color = "grey65") +
-    geom_point(size = 1.25, alpha = .85) +
-    facet_grid(name ~ year) +
+    geom_hline(yintercept = 100, linetype = 2, color = "grey65") + # отмечаем базовый максимум пунктиром
+    geom_point(size = 1.25, alpha = .85) + # рисуем по точке на каждое наблюдение
+    facet_grid(name ~ year) + # отводим строку показателю и столбец году
+    # подписываем центры двух групп с запасом для смещения
     scale_x_continuous(breaks = 1:2, labels = groups, limits = c(.5, 2.5)) +
-    scale_y_continuous(limits = c(0, NA)) +
-    labs(x = NULL, y = "% максимума") +
-    theme(legend.position = "none")
+    scale_y_continuous(limits = c(0, NA)) + # начинаем шкалу с нуля и оставляем место для бонусов
+    labs(x = NULL, y = "% максимума") + # подписываем единицы вертикальной оси
+    theme(legend.position = "none") # убираем легенду, поскольку группы подписаны на оси
 }
 
-entry_dots <- function(flag, title) {
-  entry_long(flag) %>%
-    mutate(group = if_else(group, "Да", "Нет")) %>%
-    dot_plot(c("Нет", "Да")) +
-    labs(title = title)
+entry_dots <- function(flag, title) { # задаём порядок подготовки дот-плота для одного признака
+  entry_long(flag) %>% # разворачиваем вступительные баллы для выбранного признака
+    mutate(group = if_else(group, "Да", "Нет")) %>% # переводим логический статус в подписи групп
+    dot_plot(c("Нет", "Да")) + # ставим отрицательный ответ слева, положительный справа
+    labs(title = title) # подписываем график названием признака
 }
 
+# сравниваем баллы по признаку участия в годовой программе
 entry_dots("one_year_bioinf", "Годовая программа по биоинформатике")
-entry_dots("any_event", "Участие в других мероприятиях ИБ")
+entry_dots("any_event", "Участие в других мероприятиях ИБ") # отдельно сравниваем группы по прочим мероприятиям ИБ
 ```
 
 
@@ -513,6 +550,7 @@ entry_dots("any_event", "Участие в других мероприятиях
 #| results: asis
 #| fig-height: 3
 
+# сопоставляем четыре блока и общий тест с отчислением, сохраняем итоги BH
 bh_expelled <- cor_tabs(students, c(entry, "test"), "expelled")
 ```
 
@@ -521,7 +559,7 @@ bh_expelled <- cor_tabs(students, c(entry, "test"), "expelled")
 #| eval: false
 #| include: false
 
-entry_box("expelled")
+entry_box("expelled") # сравниваем распределения баллов по статусу отчисления
 ```
 
 ```{r}
@@ -529,7 +567,7 @@ entry_box("expelled")
 #| fig-height: 9
 #| fig-width: 11
 
-entry_dots("expelled", "Отчисление")
+entry_dots("expelled", "Отчисление") # показываем отдельные баллы в группах отчисленных и оставшихся
 ```
 
 ### Вступительные испытания и оценки диплома
@@ -543,15 +581,18 @@ entry_dots("expelled", "Отчисление")
 #| results: asis
 #| fig-height: 7
 
-grades %>%
-  select(id, course, grade) %>%
+grades %>% # берём итоговые оценки после согласования шкал
+  select(id, course, grade) %>% # оставляем студента, код дисциплины и балл
+  # создаём столбец на курс с префиксом d_ для отличия от вступительных
   pivot_wider(names_from = course, values_from = grade, names_prefix = "d_") %>%
-  inner_join(students %>% filter(!expelled), by = "id",
-             relationship = "one-to-one") -> entry_final
+  inner_join(students %>% filter(!expelled), by = "id", # оставляем неотчисленных, представленных в обеих таблицах
+             relationship = "one-to-one") -> entry_final # проверяем однозначность соответствия строк по ID
 
-year_courses <- function(ds) {
+year_courses <- function(ds) { # определяем набор итоговых дисциплин для выбранного года
+  # отбираем курсы года и воспроизводим имена столбцов после разворота
   paste0("d_", courses$course[courses$year == first(ds$year)])
 }
+# сопоставляем блоки с оценками курсов своего года и сохраняем итоги BH
 bh_final <- cor_tabs(entry_final, entry, year_courses)
 ```
 
@@ -568,27 +609,30 @@ bh_final <- cor_tabs(entry_final, entry, year_courses)
 #| code-summary: Сравнение числа значимых пар до и после поправки
 #| tbl-cap: Сравнение числа значимых пар до и после поправки
 
-bind_rows(
-  "Задания теста" = bh_items,
-  "Блоки и ТЗ" = bh_blocks,
-  "Вступительные × ИБ" = bh_ib,
-  "Вступительные × отчисление" = bh_expelled,
-  "Вступительные × диплом" = bh_final,
-  .id = "section"
-) %>%
-  arrange(year) %>%
+bind_rows( # объединяем годовые сводки без повторного расчёта p
+  "Задания теста" = bh_items, # добавляем сравнения отдельных вопросов друг с другом
+  "Блоки и ТЗ" = bh_blocks, # добавляем сравнения блоков и творческого задания
+  "Вступительные × ИБ" = bh_ib, # включаем связи с признаками участия в ИБ
+  "Вступительные × отчисление" = bh_expelled, # включаем связи со статусом отчисления
+  "Вступительные × диплом" = bh_final, # включаем связи с итоговыми оценками
+  .id = "section" # записываем название источника в столбец section
+) %>% # передаём объединённые строки для сортировки
+  arrange(year) %>% # собираем разделы каждого года рядом
+  # задаём порядок столбцов и сохраняем сводку
   select(year, section, tested, raw, adjusted, lost, lost_pct) -> bh_summary
 
-stopifnot(
-  all(bh_summary$raw <= bh_summary$tested),
+stopifnot( # проверяем согласованность итогов по каждой строке
+  all(bh_summary$raw <= bh_summary$tested), # значимых пар не может быть больше, чем выполненных тестов
+  # каждая исходно значимая пара либо сохранила, либо потеряла значимость
   all(bh_summary$raw == bh_summary$adjusted + bh_summary$lost)
 )
 
-bh_summary %>%
-  knitr::kable(
-    digits = 1,
+bh_summary %>% # берём проверенную сводку по годам и разделам
+  knitr::kable( # форматируем сводку для отчёта
+    digits = 1, # округляем долю потерь до одного знака
+    # подписываем год, раздел и числа проверок до и после поправки
     col.names = c("Год", "Раздел", "Проверено пар", "До BH", "После BH",
-                  "Потеряли значимость", "Доля потерь, %")
+                  "Потеряли значимость", "Доля потерь, %") # различаем абсолютное число потерь и их процент
   )
 ```
 
@@ -604,41 +648,51 @@ bh_summary %>%
 ```{r}
 #| label: homework-order
 
-deadline <- function(raw, year) {
-  months <- c("янв", "фев", "мар", "апр", "мая", "июн",
-              "июл", "авг", "сен", "окт", "ноя", "дек")
-  raw <- str_squish(str_to_lower(raw))
-  numeric_date <- str_match(raw, "(\\d{1,2})\\.(\\d{2})")
+deadline <- function(raw, year) { # извлекаем срок из заголовка работы и года поступления
+  months <- c("янв", "фев", "мар", "апр", "мая", "июн", # задаём сокращения месяцев в календарном порядке
+              "июл", "авг", "сен", "окт", "ноя", "дек") # позиция сокращения в списке даёт номер месяца
+  raw <- str_squish(str_to_lower(raw)) # приводим заголовки к нижнему регистру и убираем лишние пробелы
+  numeric_date <- str_match(raw, "(\\d{1,2})\\.(\\d{2})") # ищем день и месяц в записи с точкой
+  # ищем день и начало названия месяца в текстовой дате
   written <- str_match(raw, paste0("(\\d{1,2}) (", str_c(months, collapse = "|"), ")"))
+  # берём день из числовой записи, при её отсутствии из текстовой
   day <- as.integer(coalesce(numeric_date[, 2], written[, 2]))
+  # используем номер месяца или позицию его названия в списке
   month <- coalesce(as.integer(numeric_date[, 3]), match(written[, 3], months))
-  date <- make_date(year + (month < 8), month, day)
+  date <- make_date(year + (month < 8), month, day) # относим январь–июль к следующему календарному году
+  # оставляем неоднозначные двойные сроки без даты
   if_else(str_detect(raw, "\\d/\\d|\\d\\.\\d{2} \\(\\d"), as.Date(NA), date)
 }
 
+# задаём составной ключ для различения работ с одинаковыми номерами
 keys <- c("year", "course_id", "hw_num", "hw_raw", "max_score")
-hw %>%
-  distinct(across(all_of(keys)), course) %>%
-  mutate(
-    date = deadline(hw_raw, year),
-    panel = factor(if_else(is.na(date), "Без даты", "По сроку"),
-                   levels = c("По сроку", "Без даты"))
-  ) %>%
+hw %>% # используем ведомость с проверенными максимумами
+  distinct(across(all_of(keys)), course) %>% # оставляем одну запись на работу независимо от числа студентов
+  mutate( # готовим срок и панель для каждой работы
+    date = deadline(hw_raw, year), # восстанавливаем дату из заголовка с учётом учебного года
+    panel = factor(if_else(is.na(date), "Без даты", "По сроку"), # разделяем работы по наличию однозначной даты
+                   levels = c("По сроку", "Без даты")) # располагаем датированные работы первыми
+  ) %>% # передаём работы для упорядочивания
+  # сортируем по сроку, при совпадении используем реквизиты работы
   arrange(year, date, course_id, hw_num, hw_raw, max_score) %>%
-  mutate(
-    task = row_number(),
+  mutate( # создаём сквозные номера и подписи внутри набора
+    task = row_number(), # присваиваем номер в порядке показа на графике
+    # собираем подпись из номера, курса и даты при её наличии
     label = paste0(task, " · ", course, coalesce(format(date, " %d.%m"), "")),
-    .by = year
-  ) -> tasks
+    .by = year # начинаем нумерацию заново в каждом году
+  ) -> tasks # сохраняем справочник заданий для оси и таблицы
 
-hw %>%
+hw %>% # возвращаемся к индивидуальным оценкам
+  # добавляем каждой оценке параметры одной работы без дублирования курса
   left_join(select(tasks, -course), by = keys, relationship = "many-to-one") %>%
-  left_join(select(students, id, expelled), by = "id") %>%
-  arrange(year, id, task) %>%
+  left_join(select(students, id, expelled), by = "id") %>% # присоединяем итоговый статус для выбора цвета
+  arrange(year, id, task) %>% # располагаем оценки каждого студента в порядке заданий
+  # при каждом пропуске начинаем новый отрезок внутри панели студента
   mutate(segment = cumsum(is.na(pct)), .by = c(id, panel)) %>%
-  filter(!is.na(pct)) %>%
+  filter(!is.na(pct)) %>% # убираем пустые точки после разметки разрывов
+  # задаём отдельную линию для каждого непрерывного отрезка
   mutate(line = interaction(id, panel, segment, drop = TRUE)) %>%
-  add_count(line, name = "points") -> trajectories
+  add_count(line, name = "points") -> trajectories # добавляем число точек на отрезке, сохраняя все оценки
 ```
 
 ```{r}
@@ -647,31 +701,34 @@ hw %>%
 #| fig-width: 10
 #| fig-height: 6
 
-cat("\n::: {.panel-tabset}\n\n")
-for (yr in sort(unique(tasks$year))) {
-  cat("####", yr, "\n\n")
-  filter(tasks, year == yr) -> axis_hw
-  trajectories %>%
-    filter(year == yr) %>%
-    mutate(label = factor(label, levels = axis_hw$label)) %>%
+cat("\n::: {.panel-tabset}\n\n") # открываем вкладки с траекториями
+for (yr in sort(unique(tasks$year))) { # перебираем годы, присутствующие в справочнике работ
+  cat("####", yr, "\n\n") # подписываем вкладку годом поступления
+  filter(tasks, year == yr) -> axis_hw # готовим подписи оси и расшифровку заданий данного года
+  trajectories %>% # берём точки и разметку непрерывных отрезков
+    filter(year == yr) %>% # выбираем наблюдения текущего набора
+    mutate(label = factor(label, levels = axis_hw$label)) %>% # фиксируем порядок подписей по справочнику работ
+    # соединяем точки одного отрезка и задаём цвет по статусу
     ggplot(aes(label, pct, group = line, color = expelled)) +
+    # показываем границу базовой шкалы для сравнения с бонусами
     geom_hline(yintercept = 100, linetype = 2, color = "grey55") +
-    geom_line(data = \(x) filter(x, points > 1), alpha = .3) +
-    geom_point(alpha = .55, size = 1.4) +
-    facet_grid(~panel, scales = "free_x", space = "free_x") +
+    geom_line(data = \(x) filter(x, points > 1), alpha = .3) + # соединяем только отрезки с двумя и более наблюдениями
+    geom_point(alpha = .55, size = 1.4) + # показываем все оценки, включая одиночные точки
+    facet_grid(~panel, scales = "free_x", space = "free_x") + # делим ось на панели шириной по числу работ
+    # задаём синий для оставшихся и красный для отчисленных
     scale_color_manual(values = c("FALSE" = "royalblue", "TRUE" = "firebrick"),
-                       labels = c("Нет", "Да")) +
-    labs(x = NULL, y = "% максимума", color = "Отчисление") +
-    theme(axis.text.x = element_text(angle = 60, hjust = 1)) -> p
-  print(p)
-  cat("\n\n")
-  axis_hw %>%
-    select(task, course, hw_raw, max_score, date) %>%
-    knitr::kable(format = "html") %>%
-    print()
-  cat("\n\n")
+                       labels = c("Нет", "Да")) + # подписываем два статуса в легенде
+    labs(x = NULL, y = "% максимума", color = "Отчисление") + # обозначаем единицы оценок и смысл цвета
+    theme(axis.text.x = element_text(angle = 60, hjust = 1)) -> p # наклоняем подписи заданий и сохраняем график
+  print(p) # выводим график текущего года в цикле
+  cat("\n\n") # отделяем график от таблицы пустой строкой
+  axis_hw %>% # берём справочник заданий этой вкладки
+    select(task, course, hw_raw, max_score, date) %>% # показываем номер, курс, заголовок, максимум и срок
+    knitr::kable(format = "html") %>% # формируем HTML-таблицу для вставки во вкладку
+    print() # явно печатаем таблицу внутри цикла
+  cat("\n\n") # отделяем таблицу от следующей вкладки
 }
-cat(":::\n\n")
+cat(":::\n\n") # закрываем блок годовых вкладок
 ```
 
 ### Возраст и пол
@@ -684,26 +741,29 @@ cat(":::\n\n")
 #| fig-height: 8
 #| fig-width: 10
 
-students %>%
+students %>% # берём данные всех студентов
+  # оставляем демографию, год и четыре показателя успеваемости
   select(year, age, sex, test, clin, homework, diploma) %>%
-  pivot_longer(c(test, clin, homework, diploma)) %>%
-  drop_na(value) -> outcomes
+  pivot_longer(c(test, clin, homework, diploma)) %>% # размещаем каждый показатель в отдельной строке студента
+  drop_na(value) -> outcomes # исключаем только отсутствующие баллы конкретного показателя
 
-outcomes %>%
-  drop_na(age) %>%
-  ggplot(aes(age, value)) +
-  geom_point(alpha = .6) +
-  facet_grid(name ~ year) +
-  labs(x = "Возраст при поступлении, лет", y = "% максимума")
+outcomes %>% # берём известные оценки в длинном формате
+  drop_na(age) %>% # для анализа возраста оставляем известные возрасты
+  ggplot(aes(age, value)) + # по горизонтали откладываем возраст, по вертикали балл
+  geom_point(alpha = .6) + # делаем точки полупрозрачными для выявления наложений
+  facet_grid(name ~ year) + # сопоставляем показатели по строкам и наборы по столбцам
+  labs(x = "Возраст при поступлении, лет", y = "% максимума") # указываем момент измерения возраста и единицы балла
 
-outcomes %>%
-  drop_na(sex) %>%
-  ggplot(aes(sex, value, color = sex)) +
-  geom_boxplot(outlier.shape = NA) +
+outcomes %>% # заново берём все оценки, включая студентов без возраста
+  drop_na(sex) %>% # для этого сравнения требуется известный пол
+  ggplot(aes(sex, value, color = sex)) + # разделяем распределения по полу и выделяем группы цветом
+  geom_boxplot(outlier.shape = NA) + # скрываем отдельные маркеры выбросов, поскольку ниже рисуем все точки
+  # смещаем точки только по горизонтали с фиксированным начальным значением
   geom_point(position = position_jitter(width = .15, height = 0, seed = 7),
-             alpha = .5) +
-  facet_grid(name ~ year) +
-  labs(x = NULL, y = "% максимума") +
+             alpha = .5) + # снижаем непрозрачность для видимости совпадающих точек
+  facet_grid(name ~ year) + # сохраняем разбивку по показателям и годам
+  labs(x = NULL, y = "% максимума") + # подписываем шкалу оценок
+  # убираем повторяющую подписи легенду и наклоняем текст оси
   theme(legend.position = "none", axis.text.x = element_text(angle = 45, hjust = 1))
 ```
 
@@ -712,10 +772,10 @@ outcomes %>%
 #| fig-height: 8
 #| fig-width: 11
 
-outcomes %>%
-  drop_na(sex) %>%
-  rename(group = sex) %>%
-  dot_plot(c("Женский", "Мужской"))
+outcomes %>% # используем те же показатели, что и на боксплотах
+  drop_na(sex) %>% # оставляем наблюдения с известным полом
+  rename(group = sex) %>% # приводим имя столбца к ожидаемому функцией dot_plot
+  dot_plot(c("Женский", "Мужской")) # задаём порядок групп и показываем совпадающие баллы рядом
 ```
 
 <!---
@@ -730,23 +790,27 @@ outcomes %>%
 ```{r}
 #| label: descriptive
 
-describe_var <- function(x) {
-  z <- x[!is.na(x)]
-  n <- length(z)
-  centered <- z - mean(z)
-  tibble(
+describe_var <- function(x) { # рассчитываем описательные статистики одного показателя
+  z <- x[!is.na(x)] # создаём вектор только из известных значений
+  n <- length(z) # считаем число наблюдений без пропусков
+  centered <- z - mean(z) # вычисляем отклонения от среднего для расчёта моментов
+  tibble( # возвращаем одну строку со статистиками
+    # записываем объём выборки, число пропусков, первый квартиль и медиану
     n, missing = sum(is.na(x)), Q1 = quantile(z, .25), median = median(z),
+    # добавляем третий квартиль, межквартильный размах и среднее при наличии данных
     Q3 = quantile(z, .75), IQR = IQR(z), mean = if (n) mean(z) else NA_real_,
-    SD = sd(z),
+    SD = sd(z), # рассчитываем выборочное стандартное отклонение
+    # стандартизуем третий центральный момент при достаточном n и ненулевом разбросе
     skew = if (n >= 3 && sd(z) > 0) mean(centered^3) / mean(centered^2)^1.5 else NA_real_
   )
 }
 
-students %>%
+students %>% # берём общую таблицу для описания выборки
+  # добавляем к баллам возраст, число попыток, работ и курсов
   select(year, all_of(measures), age, n_prev_attempts, n_hw, n_courses) %>%
-  pivot_longer(-year) %>%
-  summarise(describe_var(value), .by = c(year, name)) %>%
-  knitr::kable(digits = 2)
+  pivot_longer(-year) %>% # собираем значения всех показателей в один столбец, сохраняя год
+  summarise(describe_var(value), .by = c(year, name)) %>% # вызываем функцию для каждого сочетания года и показателя
+  knitr::kable(digits = 2) # показываем результаты с двумя знаками после запятой
 ```
 
 ### Отчисление и бинарные признаки
@@ -757,16 +821,19 @@ students %>%
 ```{r}
 #| label: binary-tables
 
-students %>%
-  mutate(previous = n_prev_attempts > 0) %>%
+students %>% # берём все анкеты с известным статусом отчисления
+  mutate(previous = n_prev_attempts > 0) %>% # отмечаем наличие хотя бы одной предыдущей попытки
+  # выбираем признаки ИБ, попыток и клинического опыта вместе со статусом
   select(year, expelled, all_of(ib), previous, twice_a_year, clin_background) %>%
-  pivot_longer(-c(year, expelled)) %>%
-  summarise(
+  pivot_longer(-c(year, expelled)) %>% # разворачиваем признаки в пары «название и значение», сохраняя пропуски
+  summarise( # считаем численности по статусу для каждого уровня признака
+    # разделяем общее число студентов на оставшихся и отчисленных
     N = n(), Остались = sum(!expelled), Отчислены = sum(expelled),
+    # переводим долю TRUE в проценты внутри года, признака и его значения
     Процент = 100 * mean(expelled), .by = c(year, name, value)
-  ) %>%
-  arrange(name, year, value) %>%
-  knitr::kable(digits = 1)
+  ) %>% # передаём групповые результаты для сортировки
+  arrange(name, year, value) %>% # располагаем рядом уровни одного признака в каждом году
+  knitr::kable(digits = 1) # округляем проценты до одного знака
 ```
 
 --->
@@ -783,22 +850,23 @@ students %>%
 ```{r}
 #| label: model-table
 
-model_table <- function(fit) {
-  logistic <- inherits(fit, "glm")
-  stopifnot(!anyNA(coef(fit)))
-  if (logistic) stopifnot(fit$converged, !fit$boundary)
-  ci <- confint.default(fit)
-  if (!logistic) ci <- confint(fit)
+model_table <- function(fit) { # задаём вспомогательный вывод для линейной и логистической моделей
+  logistic <- inherits(fit, "glm") # в этой функции ожидаем логистическую регрессию для объектов glm
+  stopifnot(!anyNA(coef(fit))) # проверяем, что все коэффициенты удалось оценить
+  if (logistic) stopifnot(fit$converged, !fit$boundary) # требуем сходимости и отсутствия граничного решения
+  ci <- confint.default(fit) # строим интервалы Вальда на шкале коэффициентов
+  if (!logistic) ci <- confint(fit) # для линейной регрессии используем интервалы на основе t-распределения
+  # для логистической модели переводим логарифмы отношений шансов в отношения шансов
   transform_est <- if (logistic) exp else identity
-  tibble(
-    term = names(coef(fit)), 
-    estimate = transform_est(coef(fit)),
-    lower = transform_est(ci[, 1]), 
-    upper = transform_est(ci[, 2])
-  ) %>%
-    knitr::kable(
-      digits = 2, 
-      caption = paste("Число студентов", nobs(fit))
+  tibble( # формируем строку для каждого параметра
+    term = names(coef(fit)), # получаем имена параметров из оценённой модели
+    estimate = transform_est(coef(fit)), # применяем выбранное преобразование к коэффициентам
+    lower = transform_est(ci[, 1]), # приводим нижнюю границу к той же шкале
+    upper = transform_est(ci[, 2]) # аналогично преобразуем верхнюю границу
+  ) %>% # передаём оценки и границы для оформления
+    knitr::kable( # создаём таблицу параметров
+      digits = 2, # округляем числа до сотых
+      caption = paste("Число студентов", nobs(fit)) # указываем фактическое число наблюдений модели
       )
 }
 ```
@@ -812,35 +880,54 @@ model_table <- function(fit) {
 ```{r}
 #| label: diploma-entry
 
+# оцениваем общие наклоны на 1 п.п. теста и ТЗ с отдельными сдвигами по наборам
 fit_entry <- lm(diploma ~ test + clin + cohort, 
-                data = students)
-fit_entry %>% 
+                data = students) # используем строки с известными дипломом, обоими баллами и набором
+fit_entry %>% # извлекаем результаты линейной регрессии
+  # сохраняем коэффициенты, стандартные ошибки, t, p и 95% интервалы
   broom::tidy(conf.int = TRUE) -> diploma_entry_lmres
-diploma_entry_lmres %>% 
-  knitr::kable(digits = 3)
+diploma_entry_lmres %>% # берём сохранённые результаты для вывода
+  knitr::kable(digits = 3) # показываем оценки и границы с тремя знаками после запятой
 ```
 
 ```{r}
 #| label: diploma-entry-modsubmod
 
+# убираем различия свободных членов между наборами, сохраняя оба балла
 update(fit_entry, .~. - cohort) -> fit_entry_wo_cohort
+# разрешаем наклону по тесту меняться между наборами при общем наклоне по ТЗ
 update(fit_entry, .~. + cohort:test) -> fit_entry_cohortxtest
+# отдельно разрешаем разные наклоны по ТЗ при общем наклоне по тесту
 update(fit_entry, .~. + cohort:clin) -> fit_entry_cohortxclin
 
-anova(fit_entry, fit_entry_wo_cohort)
-anova(fit_entry, fit_entry_cohortxtest)
-anova(fit_entry, fit_entry_cohortxclin)
+anova(fit_entry, fit_entry_wo_cohort) # F-тестом проверяем совместный вклад индикаторов года при общих наклонах
+anova(fit_entry, fit_entry_cohortxtest) # проверяем, улучшают ли модель взаимодействия года с тестом
+anova(fit_entry, fit_entry_cohortxclin) # аналогично проверяем взаимодействия года с творческим заданием
 
-fit_entry_wo_cohort %>% 
-  broom::tidy(conf.int = TRUE) %>% 
-  knitr::kable(digits = 3)
-fit_entry_cohortxtest %>% 
-  broom::tidy(conf.int = TRUE) %>% 
-  knitr::kable(digits = 3)
-fit_entry_cohortxclin %>% 
-  broom::tidy(conf.int = TRUE) %>% 
-  knitr::kable(digits = 3)
+fit_entry_wo_cohort %>% # берём сокращённую модель без поправки на набор
+  broom::tidy(conf.int = TRUE) %>% # извлекаем оценки общих наклонов и их 95% интервалы
+  knitr::kable(digits = 3) # выводим результаты модели без года
+fit_entry_cohortxtest %>% # берём модель с разными наклонами по тесту
+  broom::tidy(conf.int = TRUE) %>% # получаем интервалы для коэффициентов, включая отличия наклонов от базового года
+  knitr::kable(digits = 3) # выводим результаты взаимодействия года с тестом
+fit_entry_cohortxclin %>% # берём модель с разными наклонами по ТЗ
+  broom::tidy(conf.int = TRUE) %>% # извлекаем оценки и интервалы для основных эффектов и взаимодействий
+  knitr::kable(digits = 3) # выводим результаты взаимодействия года с ТЗ
 ```
+
+
+```{r}
+#| label: diploma-entry-lmm
+
+fit_entry_lmm <- lme4::lmer(diploma ~ test + clin + (1|cohort), 
+                data = students)
+fit_entry %>% # извлекаем результаты линейной регрессии
+  # сохраняем коэффициенты, стандартные ошибки, t, p и 95% интервалы
+  broom::tidy(conf.int = TRUE) -> diploma_entry_lmres
+diploma_entry_lmres %>% # берём сохранённые результаты для вывода
+  knitr::kable(digits = 3) # показываем оценки и границы с тремя знаками после запятой
+```
+
 
 
 ### Средний балл диплома, профессия и опыт в ИБ
@@ -852,17 +939,20 @@ fit_entry_cohortxclin %>%
 ```{r}
 #| label: diploma-ib
 
-students %>%
+students %>% # берём данные студентов вместе с категорией занятости
+  # выбираем студентов базовой категорией для сравнения профессий
   mutate(job = fct_relevel(job_general_cat, "студенты")) -> job_data
+# оцениваем связь среднего диплома с профессией и двумя признаками ИБ с учётом года
 fit_job <- lm(diploma ~ job + one_year_bioinf + any_event + cohort,
-              data = job_data)
+              data = job_data) # используем полные строки по переменным модели
 
-anova(fit_job)
+anova(fit_job) # проверяем последовательное добавление членов в порядке формулы, порядок важен
 
-fit_job %>% 
+fit_job %>% # берём модель профессии и опыта в ИБ
+  # сохраняем оценки различий, стандартные ошибки, t, p и 95% интервалы
   broom::tidy(conf.int = TRUE) -> diploma_ib_lmres
-diploma_ib_lmres %>% 
-  knitr::kable(digits = 3)
+diploma_ib_lmres %>% # передаём таблицу параметров на вывод
+  knitr::kable(digits = 3) # показываем коэффициенты и интервалы с тремя знаками
 ```
 
 
@@ -878,28 +968,31 @@ diploma_ib_lmres %>%
 ```{r}
 #| label: early-hw
 
-trajectories %>%
-  filter(date <= make_date(year, 10, 31)) %>%
-  summarise(early = mean(pct), .by = id) %>%
+trajectories %>% # используем известные оценки ДЗ с учётом бонусов
+  filter(date <= make_date(year, 10, 31)) %>% # оставляем работы с известным сроком до конца октября года поступления
+  summarise(early = mean(pct), .by = id) %>% # считаем среднее ранних работ каждого студента с равными весами
+  # возвращаем всех студентов, оставляя NA при отсутствии ранних оценок
   right_join(select(students, id, year, cohort, expelled), by = "id") -> early_hw
 
-early_hw %>%
-  summarise(
-    N = n(), 
-    included = sum(!is.na(early)), 
-    events = sum(expelled & !is.na(early)),
+early_hw %>% # проверяем состав выборки до подгонки модели
+  summarise( # сопоставляем численность и число отчислений по наборам
+    N = n(), # считаем всех студентов исходного набора
+    included = sum(!is.na(early)), # считаем студентов с известным средним ранних ДЗ
+    events = sum(expelled & !is.na(early)), # считаем отчисления среди вошедших в модель
+    # считаем отчисления среди исключённых из-за отсутствия ранних оценок
     excluded_events = sum(expelled & is.na(early)),
-    .by = year
-  ) %>%
-  arrange(year) %>%
-  knitr::kable()
+    .by = year # повторяем расчёт отдельно для каждого года
+  ) %>% # получаем по одной строке на набор
+  arrange(year) %>% # сортируем наборы от ранних к поздним
+  knitr::kable() # показываем, сколько студентов и событий доступно для оценки модели
 
-fit_out <- glm(expelled ~ early + cohort, 
-               family = binomial(), 
-               data = early_hw)
-fit_out %>% 
+fit_out <- glm(expelled ~ early + cohort, # моделируем вероятность отчисления по среднему ранних ДЗ и набору
+               family = binomial(), # используем бинарный исход и стандартную логит-связь
+               data = early_hw) # при подгонке исключаются студенты без среднего ранних ДЗ
+fit_out %>% # передаём логистическую модель для извлечения параметров
+  # без экспоненцирования получаем коэффициенты и 95% интервалы на шкале логарифма шансов
   broom::tidy(conf.int = TRUE) %>% 
-  knitr::kable(digits = 3)
+  knitr::kable(digits = 3) # выводим оценки с тремя знаками, шаг early равен 1 п.п.
 ```
 
 
