@@ -1348,27 +1348,14 @@ courses <- courses |>
 
 
 ```{r}
-courses # |> slice_sample(n = 5)
+courses |> slice_sample(n = 5)
 
 ```
 
-```{r}
-# courses |>
-#   filter(lengths(consists_of) > 0) |>
-#   unnest_wider(consists_of, names_sep = '.')
-```
 
 ```{r courses-to-file}
 courses |>
-  # mutate(consists_of = map_chr(consists_of, ~ toJSON(.x))) |>
   write_excel_csv("data/joined/courses.csv")
-```
-
-```{r json-rw-check}
-# read_csv("data/joined/courses.csv", show_col_types = F) |>
-#   mutate(consists_of = map(consists_of, ~ fromJSON(.x))) |>
-#   filter(lengths(consists_of) > 0) |>
-#   unnest_wider(consists_of, names_sep = '.')
 ```
 
 # 5. ДЗ
@@ -1927,6 +1914,7 @@ hw <- hw |>
     )
   )
 ```
+
 ## Оценки из диплома, которых не хватает во вкладках ДЗ
 
 ```{r final-grades-files}
