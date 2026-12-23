@@ -9,13 +9,15 @@ execute:
 
 ```{r}
 #| warning: false
-#| 
+
+library(ggplot2)
 library(jsonlite)
+library(lubridate)
 library(openxlsx)
 library(readxl)
 library(stringr)
 library(tidyverse)
-library(ggplot2)
+
 ```
 
 # 1. Общая информация
@@ -294,7 +296,55 @@ prev_attempts <- read_excel(
   mutate(n_prev_attempts = as.integer(n_prev_attempts))
 
 ```
+## Из ответов на открытые вопросы
 
+```{r}
+open_q_file <- "harmonized_data_short/short_разметка_анкет_все_потоки.xlsx"
+open_questions <- read_excel(open_q_file, sheet = 1)
+```
+
+```{r}
+open_questions_factored <- open_questions |>
+  select(
+    id = ID,
+    base_educ = "Базовое образование",
+    r_prog = "Опыт R до курса",
+    working = "Совмещал работу и учёбу",
+    goal = "Цель курса",
+    tools = "Инструменты до курса",
+    tools_specified = "Статус перечня инструментов"
+  ) |>
+  mutate(
+    across(-id, ~ na_if(str_trim(str_to_lower(.x)), "не указано")),
+    base_educ = fct_recode(
+      base_educ,
+      math = "математика, статистика и ит",
+      med = "медицина и здравоохранение",
+      bio = "биология и науки о жизни",
+      other = "другое"
+    ),
+    r_prog = fct_recode(
+      r_prog,
+      no = "нет опыта",
+      educ = "только учебные задания",
+      yes = "опыт есть, подробностей нет",
+      full = "применял в работе или исследовании"
+    ),
+    working = fct_recode(
+      working,
+      no = "нет",
+      yes = "да"
+    ),
+    goal = fct_recode(
+      goal,
+      general = "общая цель",
+      certain = "конкретная задача"
+    ),
+    tools_specified = tools_specified |>
+      fct_explicit_na(na_level = "no") |>
+      fct_recode(yes = "перечислены")
+  )
+```
 
 
 ## Объединение
@@ -302,6 +352,7 @@ prev_attempts <- read_excel(
 ```{r}
 general_info <- name_year_city_work_table |>
   left_join(sex_age_table, by = "name") |>
+  left_join(open_questions_factored, by="id") |>
   left_join(prev_attempts, by = "id") |>
   left_join(df_events, by = "id") |>
   left_join(df_raw_city_n_status, by = "id") |>
@@ -317,6 +368,7 @@ general_info
   - id, name, year (год поступления), 
   - state (страна), city (город), job_general_cat, clin_background (T/F): ИИ парсинг 
   - sex, age
+  - base_educ, r_prog, working, goal, tools, tools_specified
   - n_prev_attempts (кол-во предыдущих попыток поступления)
   - мероприятия ИБ:
 
@@ -1346,27 +1398,14 @@ courses <- courses |>
 
 
 ```{r}
-courses # |> slice_sample(n = 5)
+courses |> slice_sample(n = 5)
 
 ```
 
-```{r}
-# courses |>
-#   filter(lengths(consists_of) > 0) |>
-#   unnest_wider(consists_of, names_sep = '.')
-```
 
 ```{r courses-to-file}
 courses |>
-  # mutate(consists_of = map_chr(consists_of, ~ toJSON(.x))) |>
   write_excel_csv("data/joined/courses.csv")
-```
-
-```{r json-rw-check}
-# read_csv("data/joined/courses.csv", show_col_types = F) |>
-#   mutate(consists_of = map(consists_of, ~ fromJSON(.x))) |>
-#   filter(lengths(consists_of) > 0) |>
-#   unnest_wider(consists_of, names_sep = '.')
 ```
 
 # 5. ДЗ
@@ -1925,6 +1964,7 @@ hw <- hw |>
     )
   )
 ```
+
 ## Оценки из диплома, которых не хватает во вкладках ДЗ
 
 ```{r final-grades-files}
@@ -1933,75 +1973,6 @@ final_grades_files[
   2
 ] <- "harmonized_data_short/Дипломы_2022_23_анонимизированные.xlsx"
 final_grades_files[4] <- "harmonized_data_short/2024_25/02_Успеваемость.xlsx"
-```
-
-
-```{r hw-from-diploma}
-#TODO
-
-# curr_courses <- courses |> filter(year == year)
-
-# max_scores <- tibble(course = col_names, max_score = max_score) |>
-#   mutate(course_id = curr_courses$id[match(course, curr_courses$course)]) |>
-#   select(max_score, course_id)
-
-# df <- read_excel(
-#   file,
-#   sheet = sheet,
-#   n_max = 23,
-#   col_names = TRUE,
-#   .name_repair = "minimal",
-#   range = cell_limits(c(1, 1), c(nrows, cols[2])),
-#   col_types = c(
-#     "text",
-#     rep("skip", as.integer(cols[1] - 2)),
-#     rep("guess", length(cols))
-#   )
-# )
-
-# df <- setNames(df, c("stud_id", course_ids)) |>
-#   mutate(across(-stud_id, as.character)) |>
-#   pivot_longer(
-#     cols = !stud_id,
-#     names_to = "course_id",
-#     values_to = "score"
-#   ) |>
-#   mutate(
-#     score_num = suppressWarnings(as.numeric(score)),
-#     score = case_when(
-#       !is.na(score_num) & between(score_num, 1, 5) ~ score_num,
-#       (score == "Stepik") & course_id %in% as.character(challege_ids) ~ 3,
-#       (score == "зачёт") & course_id %in% as.character(challege_ids) ~ 4,
-#       (str_detect(score, "отлично")) &
-#         course_id %in% as.character(challege_ids) ~ 5,
-#       score == "зачёт" ~ 1,
-#       score %in% c("A", "А") ~ 5,
-#       score %in% c("B", "В") ~ 4.5,
-#       score %in% c("C", "С") ~ 4,
-#       score == "D" ~ 3.5,
-#       score %in% c("E", "Е") ~ 3,
-#       .default = NA
-#     )
-#   ) |>
-#   select(-score_num) |>
-#   mutate(course_id = as.integer(course_id)) |>
-#   left_join(max_scores, by = c("course_id")) |>
-#   mutate(
-#     req = T,
-#     hw_raw = "final_grade",
-#     hw_num = 1L
-#   )
-
-# df
-```
-
-```{r}
-year <- 2021
-tibble(
-  stud_id = unique(
-    hw |> filter(str_detect(stud_id, as.character(year))) |> pull(stud_id)
-  )
-)
 ```
 
 ```{r}
@@ -2146,16 +2117,97 @@ all_hw <- hw |>
   arrange(stud_id, course_id)
 ```
 
+
+## Дедлайны из hw_raw (заголовков таблицы)
+
+```{r}
+months_ru <- c(
+  янв = 1,
+  фев = 2,
+
+  авг = 8,
+  сен = 9,
+  окт = 10,
+  ноя = 11,
+  дек = 12,
+  января = 1,
+  февраля = 2,
+
+  августа = 8,
+  сентября = 9,
+  октября = 10,
+  ноября = 11,
+  декабря = 12
+)
+```
+
+```{r}
+all_hw_w_dates <- all_hw |>
+  mutate(
+    # нормализуем строку
+    s = hw_raw |>
+      str_to_lower() |>
+      str_replace_all("[–—]", "-") |>
+      str_replace_all("--", "-") |>
+      str_replace_all("дл|дз\\s*№?\\s*\\d*", " ") |>
+      str_replace_all("\\d* лекции*", " ") |>
+      str_replace_all("[(),]", " ") |>
+      str_squish(),
+
+    # месяц по названию
+    month_name = str_extract(s, paste(names(months_ru), collapse = "|")),
+    month = months_ru[month_name],
+
+    # числа в строке
+    nums = str_extract_all(s, "\\d+"),
+
+    # день: первое число ≤ 31
+    day = map_int(
+      nums,
+      ~ {
+        n <- as.integer(.x)
+        n[n <= 31][1] %||% NA
+      }
+    ),
+
+    # если месяц не найден по названию — берём из формата d.m
+    month = if_else(
+      is.na(month),
+      as.integer(str_match(s, "(\\d{1,2})[.,](\\d{1,2})")[, 3]),
+      month
+    ),
+
+    # если день не найден — берём из d.m
+    day = if_else(
+      is.na(day),
+      as.integer(str_match(s, "(\\d{1,2})[.,](\\d{1,2})")[, 2]),
+      day
+    ),
+
+    year_base = as.integer(str_sub(stud_id, 1, 4)),
+    year = case_when(
+      month >= 8 ~ year_base,
+      month <= 2 ~ year_base + 1L,
+      .default = NA_integer_
+    ),
+
+    deadline = make_date(year, month, day)
+  ) |>
+  select(-c(s, month_name, nums, day, month, year, year_base))
+```
+
+
 ## Удаление студентов, отказавшихся от участия
 
 ```{r hw-del-no-participants}
-all_hw <- all_hw |>
+all_hw_w_dates <- all_hw_w_dates |>
   filter(!(stud_id %in% c("2024_25-033", "2025_26-032")))
 ```
+
 ## Проверка NA в обязательных ДЗ
 
 ```{r check-hw-consistency}
-all_hw |>
+all_hw_w_dates |>
   left_join(all_expelled, by = c("stud_id" = "id")) |>
   filter((req == T) & is.na(score) & (expelled == F))
 ```
@@ -2163,7 +2215,7 @@ all_hw |>
 ## Запись
 
 ```{r}
-all_hw |>
+all_hw_w_dates |>
   write_excel_csv("data/joined/hw_grades.csv")
 ```
 
