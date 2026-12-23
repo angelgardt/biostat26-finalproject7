@@ -9,28 +9,35 @@ website:
   navbar:
     left:
       - href: index.qmd
-        text: Home
+        text: "Главная"
   sidebar: 
     style: docked
+    collapse-level: 2
     contents:
-    - section: "Preproc"
-      contents: 
-        - spec.qmd
-        - preproc_21_22.qmd
-        - preproc_24-25.qmd
-        - preproc_25-26.qmd
-        - cities-job-all-years.qmd
-    - section: "EDA"
-      contents: 
-        - eda_21_22.qmd
-        - eda24-25.qmd
-        - eda_25-26.qmd
-        # - eda_template.qmd
-        - eda_template_revised.qmd
-
-    - section: "Data-joining"
+    - section: "Предобработка"
       contents: 
         - data_joining.qmd
+        - section: "Архив"
+          contents:
+          - spec.qmd
+          - preproc_21_22.qmd
+          - preproc_24-25.qmd
+          - preproc_25-26.qmd
+          - cities-job-all-years.qmd
+    - section: "EDA"
+      contents: 
+        - eda_predefense.qmd
+        - section: "Архив"
+          contents:
+          - eda_21_22.qmd
+          - eda24-25.qmd
+          - eda_25-26.qmd
+          # - eda_template.qmd
+          # - eda_template_revised.qmd
+          - eda_template_revised_v2.qmd
+    - section: "DAG"
+      contents:
+        - DAG.qmd
 
 code-fold: true
 code-summary: "Код"
