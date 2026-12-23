@@ -19,16 +19,22 @@ library(tidyverse) # подключаем пакеты
 #| include: false
 
 # скрываем сообщения о типах столбцов и заменяем NA в таблицах на прочерк
-options(readr.show_col_types = FALSE, knitr.kable.NA = "—")
-theme_set(theme_minimal()) # задаём минималистичную тему для всех графиков
-theme_update(legend.position = "bottom") # располагаем легенды под графиками
+options(
+  readr.show_col_types = FALSE, 
+  knitr.kable.NA = "—"
+  )
+# задаём минималистичную тему для всех графиков
+theme_set(theme_minimal()) 
+# располагаем легенды под графиками
+theme_update(legend.position = "bottom") 
 ```
 
 ```{r}
 #| label: load-data
 #| code-summary: "Загрузка данных"
 
-is_expelled <- read_csv("data/joined/is_expelled.csv") # читаем статус отчисления каждого студента
+# читаем статус отчисления каждого студента
+is_expelled <- read_csv("data/joined/is_expelled.csv") 
 # загружаем ответы на отдельные вопросы теста в длинном формате
 entry_test_scores <- read_csv("data/joined/entrance/entry_test_scores.csv")
 # получаем день сдачи и признак повторной попытки в этом году
