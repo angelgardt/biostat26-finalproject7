@@ -53,11 +53,31 @@ homeworks <- read_csv("data/joined/hw_grades.csv")
 general_info <- read_csv("data/joined/general_info.csv")
 ```
 
+:::{.callout-note title="Glimpse of the data" collapse="true"}
+
+```{r}
+#| label: glipmse
+
+glimpse(is_expelled)
+glimpse(entry_test_scores)
+glimpse(entry_test_days)
+glimpse(entry_summed_scores)
+glimpse(final_grades_general)
+glimpse(final_grades_curr)
+glimpse(courses)
+glimpse(homeworks)
+glimpse(general_info)
+```
+
+:::
+
 ## Поверки
 
 Единица анализа --- студент в год поступления. Год берём из анкеты.
 Доли баллов выражены в процентах от максимума. Пропуски сохраняем.
 Повторная сдача в одном году представлена результатом второй попытки.
+
+### Ключи
 
 ```{r}
 #| label: check-keys
@@ -140,127 +160,233 @@ grades %>% # готовим среднюю оценку диплома
     .by = id # возвращаем одну строку на студента
   ) -> diploma_mean # сохраняем среднее и число курсов для объединения с анкетами
 ```
+--->
 
 
+### Данные об успеваемости
 
-### Качество данных о домашних заданиях
+```{r}
+#| label: entry-test-scores
 
-Убираем оценки диплома и научный проект (`research`).
-Различаем задания по курсу, номеру, заголовку и максимуму. 
-Бонусы преподавателей сохраняем полностью. 
-Балл выше 100% входит в средние, графики и модель отчисления.
+# формируем показатели для матриц
+entry_test_scores %>% 
+  # тащим блок из префикса вопроса
+  mutate(block = str_extract(q, "^[a-z]+")) %>% 
+    # вычисляем долю верных ответов по каждому блоку
+  summarise( 
+    # делим сумму на число вопросов блока
+    pct = 100 * sum(score) / n(), 
+    # считаем отдельно по студенту и блоку
+    .by = c(id, block) 
+  ) %>% 
+  pivot_wider(
+    names_from = block, 
+    values_from = pct) -> blocks
+```
 
-Для `data_auto` 2022 года в CSV указан максимум 1, но все 22 известные
-оценки на листе «Курс по R» лежат между 30 и 100. Для этой работы
-принимаем базовый максимум 100. Исходные баллы сохраняем.
+```{r}
+#| label: grades-and-diploma
+
+# готовим среднюю оценку диплома
+final_grades_curr %>% 
+  # берём известные небинарные оценки
+  filter(
+    max_score > 1, 
+    !is.na(score)
+    ) %>% 
+    # даём каждому курсу одинаковый вес в среднем балле
+  summarise( 
+    # считаем средний балл
+    diploma = mean(score), 
+    # считаем вошедшие в среднее дисциплины
+    n_courses = n(), 
+    # возвращаем одну строку на студента
+    .by = stud_id 
+    # сохраняем среднее и число курсов для объединения с анкетами
+  ) -> final_grades_mean
+```
+
 
 ```{r}
 #| label: homework-check
 
-add_course(homeworks) %>% # проверяем соответствие курсов и годов в ведомости ДЗ
-  # исключаем подстановки из диплома и исследовательский проект
-  filter(hw_raw != "final_grade", course != "research") %>%
-  mutate( # готовим шкалы и баллы на уровне отдельной работы
-    max_score_raw = max_score, # сохраняем исходный максимум для проверки изменений
-    # ограничиваем исправление шкалы курсом data_auto набора 2022 года
-    max_score = if_else(year == 2022 & course == "data_auto" &
-                          hw_raw == "ДЗ" & max_score_raw == 1, # уточняем заголовок работы и исходный максимум
-                        100, max_score_raw), # принимаем максимум 100 только для выбранных строк
-    bonus = pmax(score - max_score, 0), # считаем бонусом превышение максимума, пропуск сохраняем
-    pct = 100 * score / max_score # учитываем весь балл, в том числе часть сверх 100%
-  ) -> hw # сохраняем оценки по отдельным работам
+hw_source <- homeworks %>%
+  rename(id = stud_id) %>%
+  left_join(
+    courses %>% 
+      select(
+        course_id = id, 
+        year, 
+        course, 
+        curr_join, 
+        general_join
+        ),
+    by = "course_id", 
+    relationship = "many-to-one"
+    )
 
-stopifnot( # проверяем ключ работы и результат пересчёта
-  # исключаем повторную запись той же работы у студента
-  !anyDuplicated(hw[c("id", "course_id", "hw_num", "hw_raw", "max_score")]),
-  all(hw$max_score > 0), # для каждой работы нужен положительный знаменатель
-  all(is.na(hw$score) | hw$score >= 0), # разрешаем пропуски и любые неотрицательные баллы
-  all(is.na(hw$pct) == is.na(hw$score)), # проверяем, что состав пропусков после пересчёта не изменился
-  all(hw$pct[hw$bonus > 0 & !is.na(hw$bonus)] > 100) # убеждаемся, что бонусные оценки остались выше 100%
+stopifnot(
+  setequal(hw_source$id, general_info$id),
+  !anyNA(hw_source[c("course", "hw_num", "hw_raw", "req")]),
+  is.logical(hw_source$req),
+  !anyDuplicated(hw_source[c("id", "course_id", "hw_num")]),
+  nrow(anti_join(hw_source, general_info, by = c("id", "year"))) == 0,
+  all(hw_source$max_score > 0),
+  all(is.na(hw_source$score) | hw_source$score >= 0)
 )
 
-hw %>% # берём работы после проверки шкал
-  filter(!is.na(score)) %>% # считаем только выставленные оценки
-  summarise( # сводим результаты по заданиям
-    Оценок = n(), С_бонусом = sum(bonus > 0), # считаем все оценки и отдельно оценки с бонусом
-    Балл = max(score), Процент = max(pct), # находим наибольший балл и соответствующий процент
-    # различаем работы по набору, курсу, заголовку и обеим шкалам
-    .by = c(year, course, hw_raw, max_score_raw, max_score)
-  ) %>% # переходим от отдельных оценок к группам работ
-  filter(С_бонусом > 0 | max_score_raw != max_score) %>% # оставляем работы с бонусами или исправленным максимумом
-  knitr::kable() # выводим таблицу для проверки шкал
+hw <- hw_source %>% 
+  filter(
+    hw_raw != "final_grade", 
+    course != "research"
+    ) %>% 
+  mutate(
+    bonus = pmax(score - max_score, 0),
+    pct = score / max_score
+    )
+
+hw %>%
+  summarise(
+    Работ = n_distinct(course_id, hw_num),
+    Оценок = sum(!is.na(score)),
+    Пропусков = sum(is.na(score)),
+    `С бонусом` = sum(bonus > 0, 
+                      na.rm = TRUE),
+    .by = c(year, req)) %>%
+  arrange(year, desc(req)) %>%
+  knitr::kable()
 ```
 
 Среднее за ДЗ даёт одинаковый вес каждой доступной работе, включая
-дополнительные. Среднее по диплому даёт одинаковый вес каждой дисциплине
-с известной небинарной оценкой. Шкала 3–5 после пересчёта занимает
-60–100%, поэтому одинаковые проценты разных лет не гарантируют одинаковую
-сложность. В анализ диплома включаем только неотчисленных.
+дополнительные.
+Среднее по диплому даёт одинаковый вес каждой дисциплине с известной небинарной оценкой.
+В анализ диплома включаем только неотчисленных.
+
 
 ```{r}
 #| label: student-data
 
 # перечисляем шесть признаков участия в мероприятиях ИБ
 events <- c("hard_stat", "stat", "ngs", "workshops", "online_courses", "lectures")
-ib <- c("one_year_bioinf", "any_event", events) # добавляем годовую программу и общий признак участия
-entry <- c("math", "stats", "prog", "clin") # задаём порядок трёх блоков теста и творческого задания
+
+# добавляем годовую программу и общий признак участия
+ib <- c("one_year_bioinf", "any_event", events)
+
+# задаём порядок трёх блоков теста и творческого задания
+entry <- c("math", "stats", "prog", "clin")
+
 # добавляем общий тест, средние по ДЗ и диплому для описательной статистики
 measures <- c(entry, "test", "homework", "diploma")
 
-hw %>% # берём пересчитанные проценты с бонусами
-  filter(!is.na(pct)) %>% # оставляем работы с известной оценкой
+# берём пересчитанные проценты с бонусами
+hw %>% 
+  # оставляем работы с известной оценкой
+  filter(!is.na(pct)) %>% 
   # считаем среднее и число оценённых работ каждого студента
-  summarise(homework = mean(pct), n_hw = n(), .by = id) -> hw_mean
+  summarise(
+    homework = mean(pct), 
+    n_hw = n(), .by = id
+    ) -> hw_mean
 
-general_info %>% # сохраняем все анкеты, даже если в других таблицах нет совпадения
+# сохраняем все анкеты, даже если в других таблицах нет совпадения
+general_info %>% 
   # добавляем статус по ID и проверяем однозначность совпадений
-  left_join(is_expelled, by = "id", relationship = "one-to-one") %>%
+  left_join(
+    is_expelled, 
+    by = "id", 
+    relationship = "one-to-one"
+    ) %>%
   # присоединяем день сдачи и признак двух попыток
-  left_join(entry_test_days, by = "id", relationship = "one-to-one") %>%
+  left_join(
+    entry_test_days, 
+    by = "id", 
+    relationship = "one-to-one"
+    ) %>%
   # добавляем суммы и максимумы вступительных испытаний
-  left_join(entry_summed_scores, by = "id", relationship = "one-to-one") %>%
-  left_join(blocks, by = "id", relationship = "one-to-one") %>% # присоединяем проценты по блокам теста
-  left_join(hw_mean, by = "id", relationship = "one-to-one") %>% # добавляем средний балл и число оценённых ДЗ
-  left_join(diploma_mean, by = "id", relationship = "one-to-one") %>% # добавляем среднее по диплому и число дисциплин
-  mutate( # готовим показатели для анализа на уровне студента
-    test = 100 * test_score / test_max, # нормируем тест на максимум его варианта
-    clin = 100 * clin / clin_max, # выражаем балл за ТЗ в процентах от максимума
-    has_grade = !is.na(diploma), # фиксируем наличие оценки до учёта статуса отчисления
-    diploma = if_else(expelled, NA_real_, diploma), # исключаем балл диплома отчисленных, сохраняя их строки
-    # при отсутствии исходного ответа помечаем признаки ИБ как неизвестные
-    across(all_of(c("one_year_bioinf", events)), \(x) if_else(is.na(raw_events), NA, x)),
-    any_event = if_any(all_of(events), \(x) x), # объединяем шесть мероприятий без годовой программы
-    cohort = factor(year) # кодируем набор как категорию для регрессий
-  ) -> students # сохраняем общую таблицу студентов
+  left_join(
+    entry_summed_scores, 
+    by = "id", 
+    relationship = "one-to-one"
+    ) %>%
+  # присоединяем проценты по блокам теста
+  left_join(
+    blocks, 
+    by = "id", 
+    relationship = "one-to-one"
+    ) %>% 
+  # добавляем средний балл и число оценённых ДЗ
+  left_join(
+    hw_mean, 
+    by = "id", 
+    relationship = "one-to-one"
+    ) %>% 
+  # добавляем среднее по диплому и число дисциплин
+  left_join(
+    final_grades_mean, 
+    by = join_by(id == stud_id), 
+    relationship = "one-to-one"
+    ) %>% 
+    # готовим показатели для анализа на уровне студента
+  mutate(
+    # нормируем тест на максимум его варианта
+    test = test_score / test_max,
+    # выражаем балл за ТЗ в долях от максимума
+    clin = clin / clin_max, 
+    # фиксируем наличие оценки до учёта статуса отчисления
+    has_grade = !is.na(diploma), 
+    # исключаем балл диплома отчисленных, сохраняя их строки
+    diploma = if_else(expelled, NA_real_, diploma), 
+    # объединяем шесть мероприятий без годовой программы
+    any_event = if_any(all_of(events), \(x) x), 
+    # кодируем набор как категорию для регрессий
+    cohort = factor(year) 
+    # сохраняем общую таблицу студентов
+  ) -> students 
 
 # проверяем число строк и полноту статуса отчисления
 stopifnot(nrow(students) == nrow(general_info), !anyNA(students$expelled))
-
-students %>% # берём весь список студентов
-  summarise( # оцениваем полноту данных по наборам
-    # считаем студентов, отчисленных и участников с баллом теста
-    N = n(), Отчислены = sum(expelled), Тест = sum(!is.na(test)),
-    ТЗ = sum(!is.na(clin)), ДЗ = sum(!is.na(homework)), # считаем студентов с оценками за ТЗ и ДЗ
-    # считаем доступные средние по диплому и известные возрасты
-    Диплом = sum(!is.na(diploma)), Возраст = sum(!is.na(age)),
-    ИБ = sum(!is.na(raw_events)), .by = year # считаем ответы об ИБ отдельно для каждого года
-  ) %>% # передаём по одной строке на набор
-  knitr::kable() # показываем численность и покрытие показателей
 ```
 
-В 2023 году у трёх студентов нет вступительных баллов. Данные о возрасте
-появляются с 2023 года. Для 20 пропусков ответа о мероприятиях в 2025 году
-считаем все признаки ИБ неизвестными. В таблице ниже перечислены группы,
-где статус расходится с наличием оценок. Причину по CSV установить нельзя.
+```{r}
+#| label: students-check
+
+# берём весь список студентов
+students %>% 
+    # оцениваем полноту данных по наборам
+  summarise( 
+    # считаем студентов, отчисленных и участников с баллом теста
+    N = n(),
+    Отчислены = sum(expelled), 
+    Тест = sum(!is.na(test)),
+    ТЗ = sum(!is.na(clin)), 
+    ДЗ = sum(!is.na(homework)),
+    Диплом = sum(!is.na(diploma)),
+    Возраст = sum(!is.na(age)),
+    `Годовая программа ИБ` = sum(one_year_bioinf), 
+    `Мероприятия ИБ` = sum(any_event), 
+    .by = year 
+  ) %>% 
+  knitr::kable()
+```
+
 
 ```{r}
 #| label: status-check
-students %>% # сопоставляем статус с наличием небинарных оценок
-  filter(expelled == has_grade) %>% # выбираем отчисленных с оценками и неотчисленных без оценок
-  count(year, expelled, has_grade) %>% # считаем оба типа расхождений по годам
-  knitr::kable() # выводим сводку без идентификаторов студентов
+
+  # сопоставляем статус с наличием небинарных оценок
+students %>% 
+  # выбираем отчисленных с оценками и неотчисленных без оценок
+  filter(expelled == has_grade) %>% 
+  # считаем оба типа расхождений по годам
+  count(year, expelled, has_grade) %>% 
+  # выводим сводку без идентификаторов студентов
+  knitr::kable() 
 ```
---->
+
+
+
+
+
 
 
 ## Описательные таблицы
@@ -324,6 +450,14 @@ general_info %>%
   )
 ```
 
+
+### Участие с мероприятиях Института биоинформатики
+
+```{r}
+
+```
+
+
 ### Страны и города
 
 ```{r}
@@ -333,10 +467,22 @@ general_info %>%
     .by = c(year, state)
   ) %>% 
   arrange(year, desc(n)) %>% 
-  mutate(p = n / sum(n) * 100, .by = year) %>% 
+  mutate(
+    p = n / sum(n) * 100, 
+    .by = year
+    ) -> states
+```
+
+:::{.panel-tabset}
+
+#### 2021/2022
+
+```{r}
+states %>% 
+  filter(year == 2021) %>% 
+  select(-year) %>% 
   knitr::kable(
     col.names = c(
-      year = "Год",
       state = "Страна",
       n = "Число студентов",
       p = "Процент студентов"
@@ -345,7 +491,209 @@ general_info %>%
   )
 ```
 
-### Участие с мероприятиях Института биоинформатики
+#### 2022/2023
+
+```{r}
+states %>% 
+  filter(year == 2022) %>% 
+  select(-year) %>% 
+  knitr::kable(
+    col.names = c(
+      state = "Страна",
+      n = "Число студентов",
+      p = "Процент студентов"
+    ),
+    digits = 2
+  )
+```
+
+#### 2023/2024
+
+```{r}
+states %>% 
+  filter(year == 2023) %>% 
+  select(-year) %>% 
+  knitr::kable(
+    col.names = c(
+      state = "Страна",
+      n = "Число студентов",
+      p = "Процент студентов"
+    ),
+    digits = 2
+  )
+```
+
+#### 2024/2025
+
+```{r}
+states %>% 
+  filter(year == 2024) %>% 
+  select(-year) %>% 
+  knitr::kable(
+    col.names = c(
+      state = "Страна",
+      n = "Число студентов",
+      p = "Процент студентов"
+    ),
+    digits = 2
+  )
+```
+
+#### 2025/2026
+
+```{r}
+states %>% 
+  filter(year == 2025) %>% 
+  select(-year) %>% 
+  knitr::kable(
+    col.names = c(
+      state = "Страна",
+      n = "Число студентов",
+      p = "Процент студентов"
+    ),
+    digits = 2
+  )
+```
+
+:::
+
+
+```{r}
+general_info %>% 
+  summarise(
+    n = n(),
+    .by = c(year, state, city)
+  ) %>% 
+  arrange(year, desc(n)) %>% 
+  mutate(
+    p = n / sum(n) * 100, 
+    .by = year
+    ) -> cities
+```
+
+:::{.panel-tabset}
+
+#### 2021/2022
+
+```{r}
+cities %>% 
+  filter(year == 2021) %>% 
+  select(-year) %>% 
+  knitr::kable(
+    col.names = c(
+      state = "Страна",
+      city = "Город",
+      n = "Число студентов",
+      p = "Процент студентов"
+    ),
+    digits = 2
+  )
+```
+
+#### 2022/2023
+
+```{r}
+cities %>% 
+  filter(year == 2022) %>% 
+  select(-year) %>% 
+  knitr::kable(
+    col.names = c(
+      state = "Страна",
+      city = "Город",
+      n = "Число студентов",
+      p = "Процент студентов"
+    ),
+    digits = 2
+  )
+```
+
+#### 2023/2024
+
+```{r}
+cities %>% 
+  filter(year == 2023) %>% 
+  select(-year) %>% 
+  knitr::kable(
+    col.names = c(
+      state = "Страна",
+      city = "Город",
+      n = "Число студентов",
+      p = "Процент студентов"
+    ),
+    digits = 2
+  )
+```
+
+#### 2024/2025
+
+```{r}
+cities %>% 
+  filter(year == 2024) %>% 
+  select(-year) %>% 
+  knitr::kable(
+    col.names = c(
+      state = "Страна",
+      city = "Город",
+      n = "Число студентов",
+      p = "Процент студентов"
+    ),
+    digits = 2
+  )
+```
+
+#### 2025/2026
+
+```{r}
+cities %>% 
+  filter(year == 2025) %>% 
+  select(-year) %>% 
+  knitr::kable(
+    col.names = c(
+      state = "Страна",
+      city = "Город",
+      n = "Число студентов",
+      p = "Процент студентов"
+    ),
+    digits = 2
+  )
+```
+
+:::
+
+
+
+
+
+
+```{r}
+glimpse(general_info)
+```
+
+```{r}
+# перечисляем шесть признаков участия в мероприятиях ИБ
+events <- c("hard_stat", "stat", "ngs", "workshops", "online_courses", "lectures")
+
+# добавляем годовую программу и общий признак участия (без учета готовой программы)
+ib <- c("one_year_bioinf", "any_event", events)
+
+# задаём порядок трёх блоков теста и творческого задания
+entry <- c("math", "stats", "prog", "clin")
+
+# добавляем общий тест, средние по ДЗ и диплому для описательной статистики
+measures <- c(entry, "test", "homework", "diploma")
+
+mean_known <- function(x) if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)
+
+hw_mean <- hw %>%
+  summarise(
+    homework = mean_known(pct[req]),
+    homework_all = mean_known(pct),
+    n_hw = sum(req & !is.na(pct)),
+    n_hw_required = sum(req),
+    hw_completion = if_else(n_hw_required > 0, 100 * n_hw / n_hw_required, NA_real_),
+    .by = id
+    )
+```
 
 
 
