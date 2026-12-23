@@ -352,7 +352,7 @@ open_questions_factored <- open_questions |>
 ```{r}
 general_info <- name_year_city_work_table |>
   left_join(sex_age_table, by = "name") |>
-  left_join(open_questions_factored, by="id") |>
+  left_join(open_questions_factored, by = "id") |>
   left_join(prev_attempts, by = "id") |>
   left_join(df_events, by = "id") |>
   left_join(df_raw_city_n_status, by = "id") |>
@@ -2708,7 +2708,7 @@ general_lecture_courses <- courses |>
   ungroup() |>
   select("course" = general_join, year, "hw" = any_hw)
 
-general_lecture_courses #|> slice_sample(n = 5)
+general_lecture_courses
 ```
 
 
@@ -2720,7 +2720,7 @@ general_lecture_grades <- final_grades |>
   ) |>
   inner_join(general_lecture_courses, by = c("year", "course")) |>
   select(-c(score, max_score))
-general_lecture_grades
+general_lecture_grades |> slice_sample(n = 5)
 ```
 
 ```{r}
@@ -2736,6 +2736,7 @@ general_final_grades_by_hw <- general_final_grades |>
 
 ```{r}
 general_final_grades_by_hw |>
+  filter(!(stud_id %in% c("2024_25-033", "2025_26-032"))) |>
   left_join(all_expelled, by = c("stud_id" = "id")) |>
   filter((expelled == F) & is.na(score_hw) & (hw == T))
 ```
