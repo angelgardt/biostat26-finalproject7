@@ -9811,6 +9811,13 @@ Model 2: diploma ~ test + clin + cohort + clin:cohort
 </div>
 <section id="смешанные-модели" class="level4">
 <h4 class="anchored" data-anchor-id="смешанные-модели">Смешанные модели</h4>
+<div class="cell">
+<details class="code-fold">
+<summary>Код</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb69"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb69-1"><a href="#cb69-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(lme4)</span>
+<span id="cb69-2"><a href="#cb69-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(lmerTest)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
 <p>Поскольку когорта (год набора) является выборкой уровней из всех возможных, логичнее учесть его в модели как случайный эффект.</p>
 <p><span class="math display">\[
 \text{diploma} = \beta_0 + \beta_1 \text{test} + \beta_2 \text{clin} + \eta(\text{cohort} = k) + \varepsilon
@@ -9818,102 +9825,40 @@ Model 2: diploma ~ test + clin + cohort + clin:cohort
 <div class="cell">
 <details class="code-fold">
 <summary>Код</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb69"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb69-1"><a href="#cb69-1" aria-hidden="true" tabindex="-1"></a>fit_entry_lmm <span class="ot">&lt;-</span> lme4<span class="sc">::</span><span class="fu">lmer</span>(diploma <span class="sc">~</span> test <span class="sc">+</span> clin <span class="sc">+</span> (<span class="dv">1</span><span class="sc">|</span>cohort), </span>
-<span id="cb69-2"><a href="#cb69-2" aria-hidden="true" tabindex="-1"></a>                <span class="at">data =</span> students)</span>
-<span id="cb69-3"><a href="#cb69-3" aria-hidden="true" tabindex="-1"></a>fit_entry <span class="sc">%&gt;%</span> <span class="co"># извлекаем результаты линейной регрессии</span></span>
-<span id="cb69-4"><a href="#cb69-4" aria-hidden="true" tabindex="-1"></a>  <span class="co"># сохраняем коэффициенты, стандартные ошибки, t, p и 95% интервалы</span></span>
-<span id="cb69-5"><a href="#cb69-5" aria-hidden="true" tabindex="-1"></a>  broom<span class="sc">::</span><span class="fu">tidy</span>(<span class="at">conf.int =</span> <span class="cn">TRUE</span>) <span class="ot">-&gt;</span> diploma_entry_lmres</span>
-<span id="cb69-6"><a href="#cb69-6" aria-hidden="true" tabindex="-1"></a>diploma_entry_lmres <span class="sc">%&gt;%</span> <span class="co"># берём сохранённые результаты для вывода</span></span>
-<span id="cb69-7"><a href="#cb69-7" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="dv">3</span>) <span class="co"># показываем оценки и границы с тремя знаками после запятой</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb70"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb70-1"><a href="#cb70-1" aria-hidden="true" tabindex="-1"></a>fit_entry_lmm <span class="ot">&lt;-</span> <span class="fu">lmer</span>(diploma <span class="sc">~</span> test <span class="sc">+</span> clin <span class="sc">+</span> (<span class="dv">1</span><span class="sc">|</span>cohort), </span>
+<span id="cb70-2"><a href="#cb70-2" aria-hidden="true" tabindex="-1"></a>                <span class="at">data =</span> students)</span>
+<span id="cb70-3"><a href="#cb70-3" aria-hidden="true" tabindex="-1"></a>fit_entry_lmm <span class="sc">%&gt;%</span> <span class="fu">summary</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div class="cell-output-display">
-<table class="caption-top table table-sm table-striped small">
-<colgroup>
-<col style="width: 17%">
-<col style="width: 13%">
-<col style="width: 14%">
-<col style="width: 14%">
-<col style="width: 11%">
-<col style="width: 13%">
-<col style="width: 14%">
-</colgroup>
-<thead>
-<tr class="header">
-<th style="text-align: left;">term</th>
-<th style="text-align: right;">estimate</th>
-<th style="text-align: right;">std.error</th>
-<th style="text-align: right;">statistic</th>
-<th style="text-align: right;">p.value</th>
-<th style="text-align: right;">conf.low</th>
-<th style="text-align: right;">conf.high</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">(Intercept)</td>
-<td style="text-align: right;">0.819</td>
-<td style="text-align: right;">0.029</td>
-<td style="text-align: right;">28.165</td>
-<td style="text-align: right;">0.000</td>
-<td style="text-align: right;">0.762</td>
-<td style="text-align: right;">0.877</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">test</td>
-<td style="text-align: right;">0.064</td>
-<td style="text-align: right;">0.027</td>
-<td style="text-align: right;">2.369</td>
-<td style="text-align: right;">0.020</td>
-<td style="text-align: right;">0.011</td>
-<td style="text-align: right;">0.118</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">clin</td>
-<td style="text-align: right;">-0.013</td>
-<td style="text-align: right;">0.029</td>
-<td style="text-align: right;">-0.448</td>
-<td style="text-align: right;">0.655</td>
-<td style="text-align: right;">-0.070</td>
-<td style="text-align: right;">0.044</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">cohort2022</td>
-<td style="text-align: right;">0.052</td>
-<td style="text-align: right;">0.019</td>
-<td style="text-align: right;">2.798</td>
-<td style="text-align: right;">0.006</td>
-<td style="text-align: right;">0.015</td>
-<td style="text-align: right;">0.089</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">cohort2023</td>
-<td style="text-align: right;">0.044</td>
-<td style="text-align: right;">0.018</td>
-<td style="text-align: right;">2.447</td>
-<td style="text-align: right;">0.016</td>
-<td style="text-align: right;">0.008</td>
-<td style="text-align: right;">0.080</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">cohort2024</td>
-<td style="text-align: right;">0.057</td>
-<td style="text-align: right;">0.017</td>
-<td style="text-align: right;">3.324</td>
-<td style="text-align: right;">0.001</td>
-<td style="text-align: right;">0.023</td>
-<td style="text-align: right;">0.090</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">cohort2025</td>
-<td style="text-align: right;">0.066</td>
-<td style="text-align: right;">0.017</td>
-<td style="text-align: right;">3.852</td>
-<td style="text-align: right;">0.000</td>
-<td style="text-align: right;">0.032</td>
-<td style="text-align: right;">0.100</td>
-</tr>
-</tbody>
-</table>
+<div class="cell-output cell-output-stdout">
+<pre><code>Linear mixed model fit by REML. t-tests use Satterthwaite&#39;s method [
+lmerModLmerTest]
+Formula: diploma ~ test + clin + (1 | cohort)
+   Data: students
+
+REML criterion at convergence: -328.4
+
+Scaled residuals: 
+    Min      1Q  Median      3Q     Max 
+-2.8592 -0.5794  0.1770  0.7975  1.5348 
+
+Random effects:
+ Groups   Name        Variance  Std.Dev.
+ cohort   (Intercept) 0.0005049 0.02247 
+ Residual             0.0031366 0.05601 
+Number of obs: 120, groups:  cohort, 5
+
+Fixed effects:
+             Estimate Std. Error        df t value Pr(&gt;|t|)    
+(Intercept)   0.86317    0.02897  56.21215  29.796   &lt;2e-16 ***
+test          0.06527    0.02678 116.96077   2.438   0.0163 *  
+clin         -0.01327    0.02745 106.29812  -0.483   0.6298    
+---
+Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1
+
+Correlation of Fixed Effects:
+     (Intr) test  
+test -0.722       
+clin -0.699  0.192</code></pre>
 </div>
 </div>
 </section>
@@ -9924,160 +9869,100 @@ Model 2: diploma ~ test + clin + cohort + clin:cohort
 <div class="cell">
 <details class="code-fold">
 <summary>Код</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb70"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb70-1"><a href="#cb70-1" aria-hidden="true" tabindex="-1"></a>students <span class="sc">%&gt;%</span> <span class="co"># берём данные студентов вместе с категорией занятости</span></span>
-<span id="cb70-2"><a href="#cb70-2" aria-hidden="true" tabindex="-1"></a>  <span class="co"># выбираем студентов базовой категорией для сравнения профессий</span></span>
-<span id="cb70-3"><a href="#cb70-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">job =</span> <span class="fu">fct_relevel</span>(job_general_cat, <span class="st">&quot;студенты&quot;</span>)) <span class="ot">-&gt;</span> job_data</span>
-<span id="cb70-4"><a href="#cb70-4" aria-hidden="true" tabindex="-1"></a><span class="co"># оцениваем связь среднего диплома с профессией и двумя признаками ИБ с учётом года</span></span>
-<span id="cb70-5"><a href="#cb70-5" aria-hidden="true" tabindex="-1"></a>fit_job <span class="ot">&lt;-</span> <span class="fu">lm</span>(diploma <span class="sc">~</span> job <span class="sc">+</span> one_year_bioinf <span class="sc">+</span> any_event <span class="sc">+</span> cohort,</span>
-<span id="cb70-6"><a href="#cb70-6" aria-hidden="true" tabindex="-1"></a>              <span class="at">data =</span> job_data) <span class="co"># используем полные строки по переменным модели</span></span>
-<span id="cb70-7"><a href="#cb70-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb70-8"><a href="#cb70-8" aria-hidden="true" tabindex="-1"></a><span class="fu">anova</span>(fit_job) <span class="co"># проверяем последовательное добавление членов в порядке формулы, порядок важен</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb72"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb72-1"><a href="#cb72-1" aria-hidden="true" tabindex="-1"></a>students <span class="sc">%&gt;%</span> <span class="fu">sapply</span>(\(x) x <span class="sc">%&gt;%</span> <span class="fu">is.na</span>() <span class="sc">%&gt;%</span> <span class="fu">sum</span>())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>Analysis of Variance Table
-
-Response: diploma
-                 Df  Sum Sq   Mean Sq F value   Pr(&gt;F)   
-job               4 0.02452 0.0061291  1.8526 0.124393   
-one_year_bioinf   1 0.00228 0.0022794  0.6890 0.408411   
-any_event         1 0.00002 0.0000238  0.0072 0.932640   
-cohort            4 0.05514 0.0137848  4.1667 0.003598 **
-Residuals       104 0.34407 0.0033083                    
----
-Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</code></pre>
+<pre><code>             id            name            year           state            city 
+              0               0               0               1               1 
+job_general_cat clin_background             sex             age       base_educ 
+              8               0               0              49              87 
+         r_prog         working            goal           tools tools_specified 
+             23              33               8              28               0 
+n_prev_attempts one_year_bioinf       hard_stat            stat             ngs 
+              0               0               0               0               0 
+      workshops  online_courses        lectures        raw_city      raw_status 
+              0               0               0               0               0 
+     raw_events        expelled             day    twice_a_year      test_score 
+             20               0               0               0               0 
+       test_max            clin        clin_max            math           stats 
+              0               0               0               0               0 
+           prog        homework            n_hw         diploma       n_courses 
+              0               1               1              24              22 
+           test       has_grade       any_event          cohort 
+              0               0               0               0 </code></pre>
 </div>
 <details class="code-fold">
 <summary>Код</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb72"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb72-1"><a href="#cb72-1" aria-hidden="true" tabindex="-1"></a>fit_job <span class="sc">%&gt;%</span> <span class="co"># берём модель профессии и опыта в ИБ</span></span>
-<span id="cb72-2"><a href="#cb72-2" aria-hidden="true" tabindex="-1"></a>  <span class="co"># сохраняем оценки различий, стандартные ошибки, t, p и 95% интервалы</span></span>
-<span id="cb72-3"><a href="#cb72-3" aria-hidden="true" tabindex="-1"></a>  broom<span class="sc">::</span><span class="fu">tidy</span>(<span class="at">conf.int =</span> <span class="cn">TRUE</span>) <span class="ot">-&gt;</span> diploma_ib_lmres</span>
-<span id="cb72-4"><a href="#cb72-4" aria-hidden="true" tabindex="-1"></a>diploma_ib_lmres <span class="sc">%&gt;%</span> <span class="co"># передаём таблицу параметров на вывод</span></span>
-<span id="cb72-5"><a href="#cb72-5" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="dv">3</span>) <span class="co"># показываем коэффициенты и интервалы с тремя знаками</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb74"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb74-1"><a href="#cb74-1" aria-hidden="true" tabindex="-1"></a>students <span class="sc">%&gt;%</span> <span class="fu">pull</span>(goal) <span class="sc">%&gt;%</span> <span class="fu">unique</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div class="cell-output-display">
-<table class="caption-top table table-sm table-striped small">
-<colgroup>
-<col style="width: 26%">
-<col style="width: 11%">
-<col style="width: 13%">
-<col style="width: 13%">
-<col style="width: 10%">
-<col style="width: 11%">
-<col style="width: 13%">
-</colgroup>
-<thead>
-<tr class="header">
-<th style="text-align: left;">term</th>
-<th style="text-align: right;">estimate</th>
-<th style="text-align: right;">std.error</th>
-<th style="text-align: right;">statistic</th>
-<th style="text-align: right;">p.value</th>
-<th style="text-align: right;">conf.low</th>
-<th style="text-align: right;">conf.high</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">(Intercept)</td>
-<td style="text-align: right;">0.865</td>
-<td style="text-align: right;">0.016</td>
-<td style="text-align: right;">54.607</td>
-<td style="text-align: right;">0.000</td>
-<td style="text-align: right;">0.833</td>
-<td style="text-align: right;">0.896</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">jobакадемия (наука)</td>
-<td style="text-align: right;">-0.017</td>
-<td style="text-align: right;">0.014</td>
-<td style="text-align: right;">-1.238</td>
-<td style="text-align: right;">0.218</td>
-<td style="text-align: right;">-0.045</td>
-<td style="text-align: right;">0.010</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">jobврачи</td>
-<td style="text-align: right;">-0.036</td>
-<td style="text-align: right;">0.028</td>
-<td style="text-align: right;">-1.252</td>
-<td style="text-align: right;">0.213</td>
-<td style="text-align: right;">-0.092</td>
-<td style="text-align: right;">0.021</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">jobгосучреждения</td>
-<td style="text-align: right;">-0.015</td>
-<td style="text-align: right;">0.024</td>
-<td style="text-align: right;">-0.621</td>
-<td style="text-align: right;">0.536</td>
-<td style="text-align: right;">-0.062</td>
-<td style="text-align: right;">0.032</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">jobиндустрия</td>
-<td style="text-align: right;">-0.021</td>
-<td style="text-align: right;">0.014</td>
-<td style="text-align: right;">-1.461</td>
-<td style="text-align: right;">0.147</td>
-<td style="text-align: right;">-0.049</td>
-<td style="text-align: right;">0.007</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">one_year_bioinfTRUE</td>
-<td style="text-align: right;">0.020</td>
-<td style="text-align: right;">0.022</td>
-<td style="text-align: right;">0.930</td>
-<td style="text-align: right;">0.354</td>
-<td style="text-align: right;">-0.023</td>
-<td style="text-align: right;">0.063</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">any_eventTRUE</td>
-<td style="text-align: right;">-0.019</td>
-<td style="text-align: right;">0.014</td>
-<td style="text-align: right;">-1.368</td>
-<td style="text-align: right;">0.174</td>
-<td style="text-align: right;">-0.045</td>
-<td style="text-align: right;">0.008</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">cohort2022</td>
-<td style="text-align: right;">0.058</td>
-<td style="text-align: right;">0.019</td>
-<td style="text-align: right;">3.093</td>
-<td style="text-align: right;">0.003</td>
-<td style="text-align: right;">0.021</td>
-<td style="text-align: right;">0.096</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">cohort2023</td>
-<td style="text-align: right;">0.043</td>
-<td style="text-align: right;">0.019</td>
-<td style="text-align: right;">2.315</td>
-<td style="text-align: right;">0.023</td>
-<td style="text-align: right;">0.006</td>
-<td style="text-align: right;">0.080</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">cohort2024</td>
-<td style="text-align: right;">0.068</td>
-<td style="text-align: right;">0.019</td>
-<td style="text-align: right;">3.526</td>
-<td style="text-align: right;">0.001</td>
-<td style="text-align: right;">0.030</td>
-<td style="text-align: right;">0.106</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">cohort2025</td>
-<td style="text-align: right;">0.068</td>
-<td style="text-align: right;">0.019</td>
-<td style="text-align: right;">3.682</td>
-<td style="text-align: right;">0.000</td>
-<td style="text-align: right;">0.032</td>
-<td style="text-align: right;">0.105</td>
-</tr>
-</tbody>
-</table>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] &quot;general&quot; NA        &quot;certain&quot;</code></pre>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Код</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb76"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb76-1"><a href="#cb76-1" aria-hidden="true" tabindex="-1"></a><span class="co"># берём данные студентов вместе с категорией занятости</span></span>
+<span id="cb76-2"><a href="#cb76-2" aria-hidden="true" tabindex="-1"></a>students <span class="sc">%&gt;%</span> </span>
+<span id="cb76-3"><a href="#cb76-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb76-4"><a href="#cb76-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">r_prog =</span> <span class="fu">fct_relevel</span>(r_prog, <span class="st">&quot;no&quot;</span>),</span>
+<span id="cb76-5"><a href="#cb76-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">goal =</span> <span class="fu">fct_relevel</span>(goal, <span class="st">&quot;general&quot;</span>)</span>
+<span id="cb76-6"><a href="#cb76-6" aria-hidden="true" tabindex="-1"></a>    ) <span class="ot">-&gt;</span> experience_data</span>
+<span id="cb76-7"><a href="#cb76-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb76-8"><a href="#cb76-8" aria-hidden="true" tabindex="-1"></a>fit_experience_lmm <span class="ot">&lt;-</span> <span class="fu">lmer</span>(diploma <span class="sc">~</span> test <span class="sc">+</span> clin <span class="sc">+</span></span>
+<span id="cb76-9"><a href="#cb76-9" aria-hidden="true" tabindex="-1"></a>                             r_prog <span class="sc">+</span> goal <span class="sc">+</span></span>
+<span id="cb76-10"><a href="#cb76-10" aria-hidden="true" tabindex="-1"></a>                             one_year_bioinf <span class="sc">+</span> any_event <span class="sc">+</span></span>
+<span id="cb76-11"><a href="#cb76-11" aria-hidden="true" tabindex="-1"></a>                             (<span class="dv">1</span> <span class="sc">|</span> cohort),</span>
+<span id="cb76-12"><a href="#cb76-12" aria-hidden="true" tabindex="-1"></a>                           <span class="at">data =</span> experience_data)</span>
+<span id="cb76-13"><a href="#cb76-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb76-14"><a href="#cb76-14" aria-hidden="true" tabindex="-1"></a><span class="co"># извлекаем результаты смешанной моедли</span></span>
+<span id="cb76-15"><a href="#cb76-15" aria-hidden="true" tabindex="-1"></a>fit_experience_lmm <span class="sc">%&gt;%</span> <span class="fu">summary</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>Linear mixed model fit by REML. t-tests use Satterthwaite&#39;s method [
+lmerModLmerTest]
+Formula: diploma ~ test + clin + r_prog + goal + one_year_bioinf + any_event +  
+    (1 | cohort)
+   Data: experience_data
+
+REML criterion at convergence: -244.9
+
+Scaled residuals: 
+    Min      1Q  Median      3Q     Max 
+-2.7845 -0.4585  0.2060  0.6794  1.5818 
+
+Random effects:
+ Groups   Name        Variance Std.Dev.
+ cohort   (Intercept) 0.000000 0.00000 
+ Residual             0.003024 0.05499 
+Number of obs: 99, groups:  cohort, 4
+
+Fixed effects:
+                     Estimate Std. Error        df t value Pr(&gt;|t|)    
+(Intercept)          0.892069   0.029967 90.000000  29.768   &lt;2e-16 ***
+test                 0.045017   0.029121 90.000000   1.546    0.126    
+clin                -0.027828   0.026522 90.000000  -1.049    0.297    
+r_progeduc           0.016124   0.018952 90.000000   0.851    0.397    
+r_progfull           0.025329   0.017888 90.000000   1.416    0.160    
+r_progyes            0.004109   0.029088 90.000000   0.141    0.888    
+goalcertain         -0.012972   0.012637 90.000000  -1.026    0.307    
+one_year_bioinfTRUE  0.008064   0.024315 90.000000   0.332    0.741    
+any_eventTRUE       -0.020031   0.012512 90.000000  -1.601    0.113    
+---
+Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1
+
+Correlation of Fixed Effects:
+            (Intr) test   clin   r_prgd r_prgf r_prgy glcrtn o__TRU
+test        -0.652                                                 
+clin        -0.604  0.143                                          
+r_progeduc  -0.329 -0.025 -0.085                                   
+r_progfull  -0.304 -0.095 -0.069  0.738                            
+r_progyes   -0.231 -0.056 -0.030  0.429  0.455                     
+goalcertain -0.100 -0.190 -0.012 -0.068 -0.127  0.072              
+on_yr_bTRUE -0.036  0.139 -0.074 -0.011 -0.169 -0.014 -0.066       
+any_vntTRUE -0.132  0.091  0.121 -0.171 -0.208 -0.063 -0.082  0.109
+optimizer (nloptwrap) convergence code: 0 (OK)
+boundary (singular) fit: see help(&#39;isSingular&#39;)</code></pre>
 </div>
 </div>
 

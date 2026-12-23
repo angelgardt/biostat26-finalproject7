@@ -1704,6 +1704,11 @@ fit_entry_cohortxclin %>%
 
 #### Смешанные модели
 
+```{r}
+library(lme4)
+library(lmerTest)
+```
+
 Поскольку когорта (год набора) является выборкой уровней из всех возможных, логичнее учесть его в модели как случайный эффект.
 
 $$
@@ -1714,13 +1719,9 @@ $$
 ```{r}
 #| label: diploma-entry-lmm
 
-fit_entry_lmm <- lme4::lmer(diploma ~ test + clin + (1|cohort), 
+fit_entry_lmm <- lmer(diploma ~ test + clin + (1|cohort), 
                 data = students)
-fit_entry %>% # извлекаем результаты линейной регрессии
-  # сохраняем коэффициенты, стандартные ошибки, t, p и 95% интервалы
-  broom::tidy(conf.int = TRUE) -> diploma_entry_lmres
-diploma_entry_lmres %>% # берём сохранённые результаты для вывода
-  knitr::kable(digits = 3) # показываем оценки и границы с тремя знаками после запятой
+fit_entry_lmm %>% summary()
 ```
 
 
@@ -1732,23 +1733,26 @@ diploma_entry_lmres %>% # берём сохранённые результаты
 годовую программу учитываем отдельно.
 
 ```{r}
-#| label: diploma-ib
-
-students %>% # берём данные студентов вместе с категорией занятости
-  # выбираем студентов базовой категорией для сравнения профессий
-  mutate(job = fct_relevel(job_general_cat, "студенты")) -> job_data
-# оцениваем связь среднего диплома с профессией и двумя признаками ИБ с учётом года
-fit_job <- lm(diploma ~ job + one_year_bioinf + any_event + cohort,
-              data = job_data) # используем полные строки по переменным модели
-
-anova(fit_job) # проверяем последовательное добавление членов в порядке формулы, порядок важен
-
-fit_job %>% # берём модель профессии и опыта в ИБ
-  # сохраняем оценки различий, стандартные ошибки, t, p и 95% интервалы
-  broom::tidy(conf.int = TRUE) -> diploma_ib_lmres
-diploma_ib_lmres %>% # передаём таблицу параметров на вывод
-  knitr::kable(digits = 3) # показываем коэффициенты и интервалы с тремя знаками
+students %>% sapply(\(x) x %>% is.na() %>% sum())
+students %>% pull(goal) %>% unique()
 ```
 
+```{r}
+#| label: diploma-ib
 
+# берём данные студентов вместе с категорией занятости
+students %>% 
+  mutate(
+    r_prog = fct_relevel(r_prog, "no"),
+    goal = fct_relevel(goal, "general")
+    ) -> experience_data
 
+fit_experience_lmm <- lmer(diploma ~ test + clin +
+                             r_prog + goal +
+                             one_year_bioinf + any_event +
+                             (1 | cohort),
+                           data = experience_data)
+
+# извлекаем результаты смешанной моедли
+fit_experience_lmm %>% summary()
+```
