@@ -6378,145 +6378,284 @@ $ raw_events      &lt;chr&gt; &quot;Нет&quot;, &quot;Нет&quot;, &quot;Не
 <div class="cell">
 <details class="code-fold">
 <summary>Попарные корреляции и вкладки по годам</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a>pair_stats <span class="ot">&lt;-</span> <span class="cf">function</span>(x, y) { <span class="co"># рассчитываем статистики для одной пары признаков</span></span>
-<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>  keep <span class="ot">&lt;-</span> <span class="fu">complete.cases</span>(x, y) <span class="co"># отмечаем строки с обоими известными значениями</span></span>
-<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>  x <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(x[keep]) <span class="co"># оставляем полные пары и переводим логические значения в 0 и 1</span></span>
-<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a>  y <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(y[keep]) <span class="co"># берём те же строки второго признака в том же порядке</span></span>
-<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a>  n <span class="ot">&lt;-</span> <span class="fu">length</span>(x) <span class="co"># считаем студентов именно для этой пары</span></span>
-<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (n <span class="sc">&lt;</span> <span class="dv">3</span> <span class="sc">||</span> <span class="fu">sd</span>(x) <span class="sc">==</span> <span class="dv">0</span> <span class="sc">||</span> <span class="fu">sd</span>(y) <span class="sc">==</span> <span class="dv">0</span>) { <span class="co"># проверяем размер выборки и изменчивость обоих признаков</span></span>
-<span id="cb44-7"><a href="#cb44-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">return</span>(<span class="fu">tibble</span>(n, <span class="at">r =</span> <span class="cn">NA_real_</span>, <span class="at">p =</span> <span class="cn">NA_real_</span>)) <span class="co"># при невозможности теста сохраняем n и пропуски для r и p</span></span>
-<span id="cb44-8"><a href="#cb44-8" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb44-9"><a href="#cb44-9" aria-hidden="true" tabindex="-1"></a>  test <span class="ot">&lt;-</span> <span class="fu">cor.test</span>(x, y, <span class="at">method =</span> <span class="st">&quot;pearson&quot;</span>) <span class="co"># проверяем двустороннюю гипотезу о нулевой корреляции Пирсона</span></span>
-<span id="cb44-10"><a href="#cb44-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(n, <span class="at">r =</span> <span class="fu">unname</span>(test<span class="sc">$</span>estimate), <span class="at">p =</span> test<span class="sc">$</span>p.value) <span class="co"># возвращаем число наблюдений, коэффициент и исходное p</span></span>
-<span id="cb44-11"><a href="#cb44-11" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb44-12"><a href="#cb44-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb44-13"><a href="#cb44-13" aria-hidden="true" tabindex="-1"></a>cor_pairs <span class="ot">&lt;-</span> <span class="cf">function</span>(ds, xs, <span class="at">ys =</span> <span class="cn">NULL</span>) { <span class="co"># формируем семейство сравнений одного года и раздела</span></span>
-<span id="cb44-14"><a href="#cb44-14" aria-hidden="true" tabindex="-1"></a>  square <span class="ot">&lt;-</span> <span class="fu">is.null</span>(ys) <span class="co"># отсутствие второго списка означает симметричную матрицу</span></span>
-<span id="cb44-15"><a href="#cb44-15" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (square) ys <span class="ot">&lt;-</span> xs <span class="co"># используем один набор признаков на обеих осях</span></span>
-<span id="cb44-16"><a href="#cb44-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">expand_grid</span>(<span class="at">x =</span> xs, <span class="at">y =</span> ys) <span class="sc">%&gt;%</span> <span class="co"># перебираем комбинации столбцов и строк матрицы</span></span>
-<span id="cb44-17"><a href="#cb44-17" aria-hidden="true" tabindex="-1"></a>    <span class="fu">filter</span>(<span class="sc">!</span>square <span class="sc">|</span> <span class="fu">match</span>(x, xs) <span class="sc">&lt;</span> <span class="fu">match</span>(y, ys)) <span class="sc">%&gt;%</span> <span class="co"># в симметричной матрице убираем диагональ и зеркальные повторы</span></span>
-<span id="cb44-18"><a href="#cb44-18" aria-hidden="true" tabindex="-1"></a>    <span class="co"># извлекаем два столбца по именам и рассчитываем статистики пары</span></span>
-<span id="cb44-19"><a href="#cb44-19" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">result =</span> <span class="fu">map2</span>(x, y, \(a, b) <span class="fu">pair_stats</span>(ds[[a]], ds[[b]]))) <span class="sc">%&gt;%</span></span>
-<span id="cb44-20"><a href="#cb44-20" aria-hidden="true" tabindex="-1"></a>    <span class="fu">unnest</span>(result) <span class="sc">%&gt;%</span> <span class="co"># разворачиваем результат каждой проверки в поля n, r и p</span></span>
-<span id="cb44-21"><a href="#cb44-21" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>( <span class="co"># сопоставляем решения до и после поправки</span></span>
-<span id="cb44-22"><a href="#cb44-22" aria-hidden="true" tabindex="-1"></a>      <span class="at">q =</span> <span class="fu">p.adjust</span>(p, <span class="at">method =</span> <span class="st">&quot;BH&quot;</span>, <span class="at">n =</span> <span class="fu">sum</span>(<span class="sc">!</span><span class="fu">is.na</span>(p))), <span class="co"># включаем в число проверок BH только вычислимые p</span></span>
-<span id="cb44-23"><a href="#cb44-23" aria-hidden="true" tabindex="-1"></a>      <span class="at">before =</span> <span class="sc">!</span><span class="fu">is.na</span>(p) <span class="sc">&amp;</span> p <span class="sc">&lt;</span> .<span class="dv">05</span>, <span class="co"># отмечаем исходные p ниже порога 0,05</span></span>
-<span id="cb44-24"><a href="#cb44-24" aria-hidden="true" tabindex="-1"></a>      <span class="at">after =</span> <span class="sc">!</span><span class="fu">is.na</span>(q) <span class="sc">&amp;</span> q <span class="sc">&lt;</span> .<span class="dv">05</span> <span class="co"># отмечаем скорректированные p ниже того же порога</span></span>
-<span id="cb44-25"><a href="#cb44-25" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb44-26"><a href="#cb44-26" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb44-27"><a href="#cb44-27" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb44-28"><a href="#cb44-28" aria-hidden="true" tabindex="-1"></a>bh_counts <span class="ot">&lt;-</span> <span class="cf">function</span>(pairs) { <span class="co"># готовим числа для подзаголовков и сводной таблицы</span></span>
-<span id="cb44-29"><a href="#cb44-29" aria-hidden="true" tabindex="-1"></a>  pairs <span class="sc">%&gt;%</span> <span class="co"># берём пары до зеркального отражения</span></span>
-<span id="cb44-30"><a href="#cb44-30" aria-hidden="true" tabindex="-1"></a>    <span class="fu">summarise</span>( <span class="co"># получаем одну строку на семейство сравнений</span></span>
-<span id="cb44-31"><a href="#cb44-31" aria-hidden="true" tabindex="-1"></a>      <span class="at">tested =</span> <span class="fu">sum</span>(<span class="sc">!</span><span class="fu">is.na</span>(p)), <span class="co"># считаем пары, для которых тест выполнен</span></span>
-<span id="cb44-32"><a href="#cb44-32" aria-hidden="true" tabindex="-1"></a>      <span class="at">raw =</span> <span class="fu">sum</span>(before), <span class="co"># считаем значимые пары до поправки</span></span>
-<span id="cb44-33"><a href="#cb44-33" aria-hidden="true" tabindex="-1"></a>      <span class="at">adjusted =</span> <span class="fu">sum</span>(after), <span class="co"># считаем значимые пары после поправки</span></span>
-<span id="cb44-34"><a href="#cb44-34" aria-hidden="true" tabindex="-1"></a>      <span class="at">lost =</span> <span class="fu">sum</span>(before <span class="sc">&amp;</span> <span class="sc">!</span>after), <span class="co"># считаем пары, утратившие значимость</span></span>
-<span id="cb44-35"><a href="#cb44-35" aria-hidden="true" tabindex="-1"></a>      <span class="co"># делим потери на исходно значимые пары, при нуле оставляем NA</span></span>
-<span id="cb44-36"><a href="#cb44-36" aria-hidden="true" tabindex="-1"></a>      <span class="at">lost_pct =</span> <span class="cf">if</span> (raw <span class="sc">&gt;</span> <span class="dv">0</span>) <span class="dv">100</span> <span class="sc">*</span> lost <span class="sc">/</span> raw <span class="cf">else</span> <span class="cn">NA_real_</span></span>
-<span id="cb44-37"><a href="#cb44-37" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb44-38"><a href="#cb44-38" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb44-39"><a href="#cb44-39" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb44-40"><a href="#cb44-40" aria-hidden="true" tabindex="-1"></a>plot_cor <span class="ot">&lt;-</span> <span class="cf">function</span>(pairs, yr, xs, ys, view, counts,</span>
-<span id="cb44-41"><a href="#cb44-41" aria-hidden="true" tabindex="-1"></a>                     <span class="at">xlab =</span> <span class="cn">NULL</span>, <span class="at">ylab =</span> <span class="cn">NULL</span>, <span class="at">x_labels =</span> <span class="cn">NULL</span>, <span class="at">y_labels =</span> <span class="cn">NULL</span>) {</span>
-<span id="cb44-42"><a href="#cb44-42" aria-hidden="true" tabindex="-1"></a>  square <span class="ot">&lt;-</span> <span class="fu">is.null</span>(ys) <span class="co"># определяем, нужно ли отразить пары относительно диагонали</span></span>
-<span id="cb44-43"><a href="#cb44-43" aria-hidden="true" tabindex="-1"></a>  compare <span class="ot">&lt;-</span> view <span class="sc">==</span> <span class="st">&quot;До и после BH&quot;</span> <span class="co"># включаем сравнение двух критериев на третьей вкладке</span></span>
-<span id="cb44-44"><a href="#cb44-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb44-45"><a href="#cb44-45" aria-hidden="true" tabindex="-1"></a>  <span class="co"># В исходных парах индекс столбца меньше индекса строки.</span></span>
-<span id="cb44-46"><a href="#cb44-46" aria-hidden="true" tabindex="-1"></a>  <span class="co"># При отсчёте строк сверху вниз это нижний треугольник.</span></span>
-<span id="cb44-47"><a href="#cb44-47" aria-hidden="true" tabindex="-1"></a>  cells <span class="ot">&lt;-</span> <span class="fu">mutate</span>(pairs, <span class="at">upper =</span> <span class="cn">FALSE</span>) <span class="co"># помечаем исходные ячейки как не принадлежащие верхнему треугольнику</span></span>
-<span id="cb44-48"><a href="#cb44-48" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (square) { <span class="co"># добавляем зеркальные ячейки только для симметричной матрицы</span></span>
-<span id="cb44-49"><a href="#cb44-49" aria-hidden="true" tabindex="-1"></a>    ys <span class="ot">&lt;-</span> xs <span class="co"># согласуем порядок переменных на обеих осях</span></span>
-<span id="cb44-50"><a href="#cb44-50" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">is.null</span>(y_labels)) y_labels <span class="ot">&lt;-</span> x_labels</span>
-<span id="cb44-51"><a href="#cb44-51" aria-hidden="true" tabindex="-1"></a>    <span class="co"># меняем оси местами и помечаем копии без повторного тестирования</span></span>
-<span id="cb44-52"><a href="#cb44-52" aria-hidden="true" tabindex="-1"></a>    cells <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(cells, <span class="fu">rename</span>(pairs, <span class="at">x =</span> y, <span class="at">y =</span> x) <span class="sc">%&gt;%</span> <span class="fu">mutate</span>(<span class="at">upper =</span> <span class="cn">TRUE</span>))</span>
-<span id="cb44-53"><a href="#cb44-53" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb44-54"><a href="#cb44-54" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb44-55"><a href="#cb44-55" aria-hidden="true" tabindex="-1"></a>  note <span class="ot">&lt;-</span> <span class="cf">if</span> (compare <span class="sc">&amp;&amp;</span> square) { <span class="co"># выбираем пояснение для режима сравнения</span></span>
-<span id="cb44-56"><a href="#cb44-56" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;Ниже диагонали — до BH · Выше — после BH&quot;</span> <span class="co"># указываем критерий для каждого треугольника</span></span>
-<span id="cb44-57"><a href="#cb44-57" aria-hidden="true" tabindex="-1"></a>  } <span class="cf">else</span> <span class="cf">if</span> (compare) { <span class="co"># для прямоугольной матрицы поясняем оформление</span></span>
-<span id="cb44-58"><a href="#cb44-58" aria-hidden="true" tabindex="-1"></a>    <span class="co"># расшифровываем начертание текста и насыщенность заливки</span></span>
-<span id="cb44-59"><a href="#cb44-59" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;Жирный шрифт — после BH · Бледная заливка — только до BH&quot;</span></span>
-<span id="cb44-60"><a href="#cb44-60" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb44-61"><a href="#cb44-61" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb44-62"><a href="#cb44-62" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Сопоставляем подписи по коду переменной, сохраняя порядок строк при развороте Y.</span></span>
-<span id="cb44-63"><a href="#cb44-63" aria-hidden="true" tabindex="-1"></a>  axis_labels <span class="ot">&lt;-</span> <span class="cf">function</span>(vars, labels) {</span>
-<span id="cb44-64"><a href="#cb44-64" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">is.null</span>(labels)) <span class="fu">return</span>(<span class="fu">waiver</span>())</span>
-<span id="cb44-65"><a href="#cb44-65" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">is.null</span>(<span class="fu">names</span>(labels))) {</span>
-<span id="cb44-66"><a href="#cb44-66" aria-hidden="true" tabindex="-1"></a>      <span class="cf">if</span> (<span class="fu">length</span>(labels) <span class="sc">!=</span> <span class="fu">length</span>(vars)) <span class="fu">stop</span>(<span class="st">&quot;Число подписей должно совпадать с числом переменных оси.&quot;</span>)</span>
-<span id="cb44-67"><a href="#cb44-67" aria-hidden="true" tabindex="-1"></a>      <span class="fu">names</span>(labels) <span class="ot">&lt;-</span> vars</span>
-<span id="cb44-68"><a href="#cb44-68" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb44-69"><a href="#cb44-69" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">anyNA</span>(<span class="fu">names</span>(labels)) <span class="sc">||</span> <span class="fu">any</span>(<span class="fu">names</span>(labels) <span class="sc">==</span> <span class="st">&quot;&quot;</span>) <span class="sc">||</span> <span class="fu">anyDuplicated</span>(<span class="fu">names</span>(labels))) {</span>
-<span id="cb44-70"><a href="#cb44-70" aria-hidden="true" tabindex="-1"></a>      <span class="fu">stop</span>(<span class="st">&quot;Укажите уникальные коды переменных для всех подписей оси.&quot;</span>)</span>
-<span id="cb44-71"><a href="#cb44-71" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb44-72"><a href="#cb44-72" aria-hidden="true" tabindex="-1"></a>    <span class="fu">setNames</span>(<span class="fu">coalesce</span>(labels[vars], vars), vars)</span>
-<span id="cb44-73"><a href="#cb44-73" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb44-74"><a href="#cb44-74" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb44-75"><a href="#cb44-75" aria-hidden="true" tabindex="-1"></a>  cells <span class="sc">%&gt;%</span> <span class="co"># берём по одной строке на отображаемую ячейку</span></span>
-<span id="cb44-76"><a href="#cb44-76" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>( <span class="co"># задаём порядок осей и оформление ячеек</span></span>
-<span id="cb44-77"><a href="#cb44-77" aria-hidden="true" tabindex="-1"></a>      <span class="at">x =</span> <span class="fu">factor</span>(x, xs), <span class="at">y =</span> <span class="fu">factor</span>(y, <span class="fu">rev</span>(ys)), <span class="co"># разворачиваем уровни Y, чтобы первая строка была сверху</span></span>
-<span id="cb44-78"><a href="#cb44-78" aria-hidden="true" tabindex="-1"></a>      <span class="at">visible =</span> <span class="fu">case_when</span>( <span class="co"># определяем, для каких пар показывать коэффициент</span></span>
-<span id="cb44-79"><a href="#cb44-79" aria-hidden="true" tabindex="-1"></a>        view <span class="sc">==</span> <span class="st">&quot;Все&quot;</span> <span class="sc">~</span> <span class="cn">TRUE</span>, <span class="co"># на первой вкладке не фильтруем по значимости</span></span>
-<span id="cb44-80"><a href="#cb44-80" aria-hidden="true" tabindex="-1"></a>        view <span class="sc">==</span> <span class="st">&quot;Значимые&quot;</span> <span class="sc">|</span> upper <span class="sc">~</span> after, <span class="co"># на второй вкладке и вверху третьей используем критерий BH</span></span>
-<span id="cb44-81"><a href="#cb44-81" aria-hidden="true" tabindex="-1"></a>        <span class="cn">TRUE</span> <span class="sc">~</span> before <span class="co"># для оставшихся ячеек сравнения используем исходное p</span></span>
-<span id="cb44-82"><a href="#cb44-82" aria-hidden="true" tabindex="-1"></a>      ), <span class="co"># завершаем выбор видимых коэффициентов</span></span>
-<span id="cb44-83"><a href="#cb44-83" aria-hidden="true" tabindex="-1"></a>      <span class="at">faded =</span> compare <span class="sc">&amp;</span> <span class="sc">!</span>square <span class="sc">&amp;</span> before <span class="sc">&amp;</span> <span class="sc">!</span>after, <span class="co"># приглушаем пары, потерявшие значимость в прямоугольной матрице</span></span>
-<span id="cb44-84"><a href="#cb44-84" aria-hidden="true" tabindex="-1"></a>      <span class="co"># выделяем жирным пары, прошедшие BH в прямоугольной матрице</span></span>
-<span id="cb44-85"><a href="#cb44-85" aria-hidden="true" tabindex="-1"></a>      <span class="at">face =</span> <span class="fu">if_else</span>(compare <span class="sc">&amp;</span> <span class="sc">!</span>square <span class="sc">&amp;</span> after, <span class="st">&quot;bold&quot;</span>, <span class="st">&quot;plain&quot;</span>),</span>
-<span id="cb44-86"><a href="#cb44-86" aria-hidden="true" tabindex="-1"></a>      <span class="at">label =</span> <span class="fu">case_when</span>( <span class="co"># формируем подпись из двух строк</span></span>
-<span id="cb44-87"><a href="#cb44-87" aria-hidden="true" tabindex="-1"></a>        <span class="co"># для неопределённой корреляции показываем прочерк и размер выборки</span></span>
-<span id="cb44-88"><a href="#cb44-88" aria-hidden="true" tabindex="-1"></a>        <span class="fu">is.na</span>(r) <span class="sc">&amp;</span> (view <span class="sc">==</span> <span class="st">&quot;Все&quot;</span> <span class="sc">|</span> (compare <span class="sc">&amp;</span> <span class="sc">!</span>square)) <span class="sc">~</span> <span class="fu">paste0</span>(<span class="st">&quot;—</span><span class="sc">\n</span><span class="st">&quot;</span>, n),</span>
-<span id="cb44-89"><a href="#cb44-89" aria-hidden="true" tabindex="-1"></a>        visible <span class="sc">~</span> <span class="fu">sprintf</span>(<span class="st">&quot;%.2f</span><span class="sc">\n</span><span class="st">%d&quot;</span>, r, n), <span class="co"># выводим r с двумя знаками и число полных пар под ним</span></span>
-<span id="cb44-90"><a href="#cb44-90" aria-hidden="true" tabindex="-1"></a>        <span class="cn">TRUE</span> <span class="sc">~</span> <span class="st">&quot;&quot;</span> <span class="co"># скрытые коэффициенты оставляем без подписи</span></span>
-<span id="cb44-91"><a href="#cb44-91" aria-hidden="true" tabindex="-1"></a>      )</span>
-<span id="cb44-92"><a href="#cb44-92" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">%&gt;%</span> <span class="co"># передаём подготовленные ячейки в ggplot</span></span>
-<span id="cb44-93"><a href="#cb44-93" aria-hidden="true" tabindex="-1"></a>    <span class="co"># цветом кодируем r, скрытым ячейкам присваиваем цвет пропуска</span></span>
-<span id="cb44-94"><a href="#cb44-94" aria-hidden="true" tabindex="-1"></a>    <span class="fu">ggplot</span>(<span class="fu">aes</span>(x, y, <span class="at">fill =</span> <span class="fu">if_else</span>(visible, r, <span class="cn">NA_real_</span>))) <span class="sc">+</span></span>
-<span id="cb44-95"><a href="#cb44-95" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_x_discrete</span>(<span class="at">labels =</span> <span class="fu">axis_labels</span>(xs, x_labels)) <span class="sc">+</span></span>
-<span id="cb44-96"><a href="#cb44-96" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_y_discrete</span>(<span class="at">labels =</span> <span class="fu">axis_labels</span>(ys, y_labels)) <span class="sc">+</span></span>
-<span id="cb44-97"><a href="#cb44-97" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_tile</span>(<span class="fu">aes</span>(<span class="at">alpha =</span> <span class="fu">if_else</span>(faded, .<span class="dv">35</span>, <span class="dv">1</span>)), <span class="at">color =</span> <span class="st">&quot;white&quot;</span>) <span class="sc">+</span> <span class="co"># снижаем непрозрачность бледных ячеек до 35%</span></span>
-<span id="cb44-98"><a href="#cb44-98" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_alpha_identity</span>() <span class="sc">+</span> <span class="co"># используем заданные значения прозрачности без пересчёта</span></span>
-<span id="cb44-99"><a href="#cb44-99" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_text</span>(<span class="fu">aes</span>(<span class="at">label =</span> label, <span class="at">fontface =</span> face), <span class="co"># наносим подписи с выбранным начертанием</span></span>
-<span id="cb44-100"><a href="#cb44-100" aria-hidden="true" tabindex="-1"></a>              <span class="at">size =</span> <span class="cf">if</span> (<span class="fu">length</span>(xs) <span class="sc">&gt;</span> <span class="dv">15</span>) <span class="fl">2.2</span> <span class="cf">else</span> <span class="fl">3.2</span>) <span class="sc">+</span> <span class="co"># уменьшаем шрифт при большом числе столбцов</span></span>
-<span id="cb44-101"><a href="#cb44-101" aria-hidden="true" tabindex="-1"></a>    <span class="co"># отрицательные связи показываем синим, положительные красным</span></span>
-<span id="cb44-102"><a href="#cb44-102" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_fill_gradient2</span>(<span class="at">name =</span> <span class="st">&quot;r&quot;</span>, <span class="at">low =</span> <span class="st">&quot;royalblue&quot;</span>, <span class="at">high =</span> <span class="st">&quot;salmon&quot;</span>,</span>
-<span id="cb44-103"><a href="#cb44-103" aria-hidden="true" tabindex="-1"></a>                         <span class="at">mid =</span> <span class="st">&quot;white&quot;</span>, <span class="at">limits =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">1</span>, <span class="dv">1</span>), <span class="at">na.value =</span> <span class="st">&quot;gray95&quot;</span>, <span class="at">guide =</span> <span class="cn">FALSE</span>) <span class="sc">+</span> <span class="co"># фиксируем диапазон от −1 до 1, белый ноль и серые пропуски</span></span>
-<span id="cb44-104"><a href="#cb44-104" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>( <span class="co"># добавляем пояснение и итоги проверок</span></span>
-<span id="cb44-105"><a href="#cb44-105" aria-hidden="true" tabindex="-1"></a>      <span class="at">x =</span> xlab, <span class="at">y =</span> ylab, <span class="at">caption =</span> note,</span>
-<span id="cb44-106"><a href="#cb44-106" aria-hidden="true" tabindex="-1"></a>      <span class="co"># задаём формат подзаголовка для всех режимов</span></span>
-<span id="cb44-107"><a href="#cb44-107" aria-hidden="true" tabindex="-1"></a>      <span class="at">subtitle =</span> <span class="fu">sprintf</span>(<span class="st">&quot;Набор %s · Проверено пар %d · Значимых до BH %d · После BH %d&quot;</span>,</span>
-<span id="cb44-108"><a href="#cb44-108" aria-hidden="true" tabindex="-1"></a>                         yr, counts<span class="sc">$</span>tested, counts<span class="sc">$</span>raw, counts<span class="sc">$</span>adjusted) <span class="co"># подставляем год и числа уникальных пар до и после BH</span></span>
-<span id="cb44-109"><a href="#cb44-109" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">+</span> <span class="co"># переходим к оформлению осей</span></span>
-<span id="cb44-110"><a href="#cb44-110" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme</span>(<span class="at">axis.text.x =</span> <span class="fu">element_text</span>(<span class="at">angle =</span> <span class="dv">90</span>, <span class="at">hjust =</span> <span class="dv">1</span>)) <span class="co"># поворачиваем названия столбцов вертикально</span></span>
-<span id="cb44-111"><a href="#cb44-111" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb44-112"><a href="#cb44-112" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb44-113"><a href="#cb44-113" aria-hidden="true" tabindex="-1"></a><span class="co"># xlab и ylab задают названия осей, x_labels и y_labels — подписи переменных.</span></span>
-<span id="cb44-114"><a href="#cb44-114" aria-hidden="true" tabindex="-1"></a><span class="co"># Для симметричной матрицы x_labels по умолчанию действует на обе оси.</span></span>
-<span id="cb44-115"><a href="#cb44-115" aria-hidden="true" tabindex="-1"></a><span class="co"># Пример: cor_tabs(students, entry, &quot;expelled&quot;, xlab = &quot;Вступительные испытания&quot;,</span></span>
-<span id="cb44-116"><a href="#cb44-116" aria-hidden="true" tabindex="-1"></a><span class="co">#                   x_labels = c(math = &quot;Математика&quot;, clin = &quot;ТЗ&quot;),</span></span>
-<span id="cb44-117"><a href="#cb44-117" aria-hidden="true" tabindex="-1"></a><span class="co">#                   y_labels = c(expelled = &quot;Отчисление&quot;))</span></span>
-<span id="cb44-118"><a href="#cb44-118" aria-hidden="true" tabindex="-1"></a>cor_tabs <span class="ot">&lt;-</span> <span class="cf">function</span>(ds, xs, <span class="at">ys =</span> <span class="cn">NULL</span>, <span class="at">xlab =</span> <span class="cn">NULL</span>, <span class="at">ylab =</span> <span class="cn">NULL</span>,</span>
-<span id="cb44-119"><a href="#cb44-119" aria-hidden="true" tabindex="-1"></a>                     <span class="at">x_labels =</span> <span class="cn">NULL</span>, <span class="at">y_labels =</span> <span class="cn">NULL</span>) {</span>
-<span id="cb44-120"><a href="#cb44-120" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;</span><span class="sc">\n</span><span class="st">::: {.panel-tabset}</span><span class="sc">\n\n</span><span class="st">&quot;</span>) <span class="co"># открываем блок вкладок Quarto</span></span>
-<span id="cb44-121"><a href="#cb44-121" aria-hidden="true" tabindex="-1"></a>  totals <span class="ot">&lt;-</span> <span class="fu">list</span>() <span class="co"># создаём список для годовых итогов</span></span>
-<span id="cb44-122"><a href="#cb44-122" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (yr <span class="cf">in</span> <span class="fu">sort</span>(<span class="fu">unique</span>(ds<span class="sc">$</span>year))) { <span class="co"># перебираем наборы в хронологическом порядке</span></span>
-<span id="cb44-123"><a href="#cb44-123" aria-hidden="true" tabindex="-1"></a>    part <span class="ot">&lt;-</span> <span class="fu">filter</span>(ds, year <span class="sc">==</span> yr) <span class="co"># ограничиваем анализ студентами одного набора</span></span>
-<span id="cb44-124"><a href="#cb44-124" aria-hidden="true" tabindex="-1"></a>    cols <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">is.function</span>(xs)) <span class="fu">xs</span>(part) <span class="cf">else</span> xs <span class="co"># получаем столбцы из функции отбора или готового списка</span></span>
-<span id="cb44-125"><a href="#cb44-125" aria-hidden="true" tabindex="-1"></a>    rows <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">is.function</span>(ys)) <span class="fu">ys</span>(part) <span class="cf">else</span> ys <span class="co"># аналогично выбираем строки, сохраняя NULL для симметричной матрицы</span></span>
-<span id="cb44-126"><a href="#cb44-126" aria-hidden="true" tabindex="-1"></a>    pairs <span class="ot">&lt;-</span> <span class="fu">cor_pairs</span>(part, cols, rows) <span class="co"># один раз рассчитываем все пары для трёх вкладок</span></span>
-<span id="cb44-127"><a href="#cb44-127" aria-hidden="true" tabindex="-1"></a>    counts <span class="ot">&lt;-</span> <span class="fu">bh_counts</span>(pairs) <span class="co"># подсчитываем результаты до отражения матрицы</span></span>
-<span id="cb44-128"><a href="#cb44-128" aria-hidden="true" tabindex="-1"></a>    <span class="co"># сохраняем год первым столбцом годовой сводки</span></span>
-<span id="cb44-129"><a href="#cb44-129" aria-hidden="true" tabindex="-1"></a>    totals[[<span class="fu">as.character</span>(yr)]] <span class="ot">&lt;-</span> <span class="fu">mutate</span>(counts, <span class="at">year =</span> yr, <span class="at">.before =</span> <span class="dv">1</span>)</span>
-<span id="cb44-130"><a href="#cb44-130" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (view <span class="cf">in</span> <span class="fu">c</span>(<span class="st">&quot;Все&quot;</span>, <span class="st">&quot;Значимые&quot;</span>, <span class="st">&quot;До и после BH&quot;</span>)) { <span class="co"># перебираем три способа отображения тех же пар</span></span>
-<span id="cb44-131"><a href="#cb44-131" aria-hidden="true" tabindex="-1"></a>      <span class="fu">cat</span>(<span class="st">&quot;####&quot;</span>, yr, view, <span class="st">&quot;</span><span class="sc">\n\n</span><span class="st">&quot;</span>) <span class="co"># создаём заголовок вкладки из года и режима</span></span>
-<span id="cb44-132"><a href="#cb44-132" aria-hidden="true" tabindex="-1"></a>      <span class="fu">print</span>(<span class="fu">plot_cor</span>(pairs, yr, cols, rows, view, counts,</span>
-<span id="cb44-133"><a href="#cb44-133" aria-hidden="true" tabindex="-1"></a>                     <span class="at">xlab =</span> xlab, <span class="at">ylab =</span> ylab, <span class="at">x_labels =</span> x_labels, <span class="at">y_labels =</span> y_labels))</span>
-<span id="cb44-134"><a href="#cb44-134" aria-hidden="true" tabindex="-1"></a>      <span class="fu">cat</span>(<span class="st">&quot;</span><span class="sc">\n\n</span><span class="st">&quot;</span>) <span class="co"># отделяем рисунок от следующего блока разметки</span></span>
-<span id="cb44-135"><a href="#cb44-135" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb44-136"><a href="#cb44-136" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb44-137"><a href="#cb44-137" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;:::</span><span class="sc">\n\n</span><span class="st">&quot;</span>) <span class="co"># закрываем блок вкладок</span></span>
-<span id="cb44-138"><a href="#cb44-138" aria-hidden="true" tabindex="-1"></a>  <span class="fu">invisible</span>(<span class="fu">bind_rows</span>(totals)) <span class="co"># возвращаем сводку без повторной печати под графиками</span></span>
-<span id="cb44-139"><a href="#cb44-139" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="co"># рассчитываем статистики для одной пары признаков</span></span>
+<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>pair_stats <span class="ot">&lt;-</span> <span class="cf">function</span>(x, y) { </span>
+<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>  <span class="co"># отмечаем строки с обоими известными значениями</span></span>
+<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a>  keep <span class="ot">&lt;-</span> <span class="fu">complete.cases</span>(x, y) </span>
+<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a>  <span class="co"># оставляем полные пары и переводим логические значения в 0 и 1</span></span>
+<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a>  x <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(x[keep]) </span>
+<span id="cb44-7"><a href="#cb44-7" aria-hidden="true" tabindex="-1"></a>  <span class="co"># берём те же строки второго признака в том же порядке</span></span>
+<span id="cb44-8"><a href="#cb44-8" aria-hidden="true" tabindex="-1"></a>  y <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(y[keep]) </span>
+<span id="cb44-9"><a href="#cb44-9" aria-hidden="true" tabindex="-1"></a>  <span class="co"># считаем студентов именно для этой пары</span></span>
+<span id="cb44-10"><a href="#cb44-10" aria-hidden="true" tabindex="-1"></a>  n <span class="ot">&lt;-</span> <span class="fu">length</span>(x) </span>
+<span id="cb44-11"><a href="#cb44-11" aria-hidden="true" tabindex="-1"></a>    <span class="co"># проверяем размер выборки и изменчивость обоих признаков</span></span>
+<span id="cb44-12"><a href="#cb44-12" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (n <span class="sc">&lt;</span> <span class="dv">3</span> <span class="sc">||</span> <span class="fu">sd</span>(x) <span class="sc">==</span> <span class="dv">0</span> <span class="sc">||</span> <span class="fu">sd</span>(y) <span class="sc">==</span> <span class="dv">0</span>) { </span>
+<span id="cb44-13"><a href="#cb44-13" aria-hidden="true" tabindex="-1"></a>    <span class="co"># при невозможности теста сохраняем n и пропуски для r и p</span></span>
+<span id="cb44-14"><a href="#cb44-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">return</span>(<span class="fu">tibble</span>(n, <span class="at">r =</span> <span class="cn">NA_real_</span>, <span class="at">p =</span> <span class="cn">NA_real_</span>)) </span>
+<span id="cb44-15"><a href="#cb44-15" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb44-16"><a href="#cb44-16" aria-hidden="true" tabindex="-1"></a>  <span class="co"># проверяем двустороннюю гипотезу о нулевой корреляции Пирсона</span></span>
+<span id="cb44-17"><a href="#cb44-17" aria-hidden="true" tabindex="-1"></a>  test <span class="ot">&lt;-</span> <span class="fu">cor.test</span>(x, y, <span class="at">method =</span> <span class="st">&quot;pearson&quot;</span>) </span>
+<span id="cb44-18"><a href="#cb44-18" aria-hidden="true" tabindex="-1"></a>  <span class="co"># возвращаем число наблюдений, коэффициент и исходное p</span></span>
+<span id="cb44-19"><a href="#cb44-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(n, </span>
+<span id="cb44-20"><a href="#cb44-20" aria-hidden="true" tabindex="-1"></a>         <span class="at">r =</span> <span class="fu">unname</span>(test<span class="sc">$</span>estimate), </span>
+<span id="cb44-21"><a href="#cb44-21" aria-hidden="true" tabindex="-1"></a>         <span class="at">p =</span> test<span class="sc">$</span>p.value) </span>
+<span id="cb44-22"><a href="#cb44-22" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb44-23"><a href="#cb44-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb44-24"><a href="#cb44-24" aria-hidden="true" tabindex="-1"></a><span class="co"># формируем семейство сравнений одного года и раздела</span></span>
+<span id="cb44-25"><a href="#cb44-25" aria-hidden="true" tabindex="-1"></a>cor_pairs <span class="ot">&lt;-</span> <span class="cf">function</span>(ds, xs, <span class="at">ys =</span> <span class="cn">NULL</span>) { </span>
+<span id="cb44-26"><a href="#cb44-26" aria-hidden="true" tabindex="-1"></a>  <span class="co"># отсутствие второго списка означает симметричную матрицу</span></span>
+<span id="cb44-27"><a href="#cb44-27" aria-hidden="true" tabindex="-1"></a>  square <span class="ot">&lt;-</span> <span class="fu">is.null</span>(ys) </span>
+<span id="cb44-28"><a href="#cb44-28" aria-hidden="true" tabindex="-1"></a>  <span class="co"># используем один набор признаков на обеих осях</span></span>
+<span id="cb44-29"><a href="#cb44-29" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (square) ys <span class="ot">&lt;-</span> xs </span>
+<span id="cb44-30"><a href="#cb44-30" aria-hidden="true" tabindex="-1"></a>    <span class="co"># перебираем комбинации столбцов и строк матрицы</span></span>
+<span id="cb44-31"><a href="#cb44-31" aria-hidden="true" tabindex="-1"></a>  <span class="fu">expand_grid</span>(<span class="at">x =</span> xs, <span class="at">y =</span> ys) <span class="sc">%&gt;%</span> </span>
+<span id="cb44-32"><a href="#cb44-32" aria-hidden="true" tabindex="-1"></a>    <span class="co"># в симметричной матрице убираем диагональ и зеркальные повторы</span></span>
+<span id="cb44-33"><a href="#cb44-33" aria-hidden="true" tabindex="-1"></a>    <span class="fu">filter</span>(</span>
+<span id="cb44-34"><a href="#cb44-34" aria-hidden="true" tabindex="-1"></a>      <span class="sc">!</span>square <span class="sc">|</span> </span>
+<span id="cb44-35"><a href="#cb44-35" aria-hidden="true" tabindex="-1"></a>        <span class="fu">match</span>(x, xs) <span class="sc">&lt;</span> <span class="fu">match</span>(y, ys)) <span class="sc">%&gt;%</span> </span>
+<span id="cb44-36"><a href="#cb44-36" aria-hidden="true" tabindex="-1"></a>    <span class="co"># извлекаем два столбца по именам и рассчитываем статистики пары</span></span>
+<span id="cb44-37"><a href="#cb44-37" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
+<span id="cb44-38"><a href="#cb44-38" aria-hidden="true" tabindex="-1"></a>      <span class="at">result =</span> <span class="fu">map2</span>(x, y, </span>
+<span id="cb44-39"><a href="#cb44-39" aria-hidden="true" tabindex="-1"></a>                    \(a, b) <span class="fu">pair_stats</span>(ds[[a]], ds[[b]]))) <span class="sc">%&gt;%</span></span>
+<span id="cb44-40"><a href="#cb44-40" aria-hidden="true" tabindex="-1"></a>    <span class="co"># разворачиваем результат каждой проверки в поля n, r и p</span></span>
+<span id="cb44-41"><a href="#cb44-41" aria-hidden="true" tabindex="-1"></a>    <span class="fu">unnest</span>(result) <span class="sc">%&gt;%</span> </span>
+<span id="cb44-42"><a href="#cb44-42" aria-hidden="true" tabindex="-1"></a>      <span class="co"># сопоставляем решения до и после поправки</span></span>
+<span id="cb44-43"><a href="#cb44-43" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>( </span>
+<span id="cb44-44"><a href="#cb44-44" aria-hidden="true" tabindex="-1"></a>      <span class="co"># включаем в число проверок BH только вычислимые p</span></span>
+<span id="cb44-45"><a href="#cb44-45" aria-hidden="true" tabindex="-1"></a>      <span class="at">q =</span> <span class="fu">p.adjust</span>(p, <span class="at">method =</span> <span class="st">&quot;BH&quot;</span>, <span class="at">n =</span> <span class="fu">sum</span>(<span class="sc">!</span><span class="fu">is.na</span>(p))), </span>
+<span id="cb44-46"><a href="#cb44-46" aria-hidden="true" tabindex="-1"></a>      <span class="co"># отмечаем исходные p ниже порога 0.05</span></span>
+<span id="cb44-47"><a href="#cb44-47" aria-hidden="true" tabindex="-1"></a>      <span class="at">before =</span> <span class="sc">!</span><span class="fu">is.na</span>(p) <span class="sc">&amp;</span> p <span class="sc">&lt;</span> .<span class="dv">05</span>, </span>
+<span id="cb44-48"><a href="#cb44-48" aria-hidden="true" tabindex="-1"></a>      <span class="co"># отмечаем скорректированные p ниже того же порога</span></span>
+<span id="cb44-49"><a href="#cb44-49" aria-hidden="true" tabindex="-1"></a>      <span class="at">after =</span> <span class="sc">!</span><span class="fu">is.na</span>(q) <span class="sc">&amp;</span> q <span class="sc">&lt;</span> .<span class="dv">05</span> </span>
+<span id="cb44-50"><a href="#cb44-50" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb44-51"><a href="#cb44-51" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb44-52"><a href="#cb44-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb44-53"><a href="#cb44-53" aria-hidden="true" tabindex="-1"></a><span class="co"># готовим числа для подзаголовков и сводной таблицы</span></span>
+<span id="cb44-54"><a href="#cb44-54" aria-hidden="true" tabindex="-1"></a>bh_counts <span class="ot">&lt;-</span> <span class="cf">function</span>(pairs) { </span>
+<span id="cb44-55"><a href="#cb44-55" aria-hidden="true" tabindex="-1"></a>  <span class="co"># берём пары до зеркального отражения</span></span>
+<span id="cb44-56"><a href="#cb44-56" aria-hidden="true" tabindex="-1"></a>  pairs <span class="sc">%&gt;%</span> </span>
+<span id="cb44-57"><a href="#cb44-57" aria-hidden="true" tabindex="-1"></a>      <span class="co"># получаем одну строку на семейство сравнений</span></span>
+<span id="cb44-58"><a href="#cb44-58" aria-hidden="true" tabindex="-1"></a>    <span class="fu">summarise</span>( </span>
+<span id="cb44-59"><a href="#cb44-59" aria-hidden="true" tabindex="-1"></a>      <span class="co"># считаем пары, для которых тест выполнен</span></span>
+<span id="cb44-60"><a href="#cb44-60" aria-hidden="true" tabindex="-1"></a>      <span class="at">tested =</span> <span class="fu">sum</span>(<span class="sc">!</span><span class="fu">is.na</span>(p)), </span>
+<span id="cb44-61"><a href="#cb44-61" aria-hidden="true" tabindex="-1"></a>      <span class="co"># считаем значимые пары до поправки</span></span>
+<span id="cb44-62"><a href="#cb44-62" aria-hidden="true" tabindex="-1"></a>      <span class="at">raw =</span> <span class="fu">sum</span>(before), </span>
+<span id="cb44-63"><a href="#cb44-63" aria-hidden="true" tabindex="-1"></a>      <span class="co"># считаем значимые пары после поправки</span></span>
+<span id="cb44-64"><a href="#cb44-64" aria-hidden="true" tabindex="-1"></a>      <span class="at">adjusted =</span> <span class="fu">sum</span>(after), </span>
+<span id="cb44-65"><a href="#cb44-65" aria-hidden="true" tabindex="-1"></a>      <span class="co"># считаем пары, утратившие значимость</span></span>
+<span id="cb44-66"><a href="#cb44-66" aria-hidden="true" tabindex="-1"></a>      <span class="at">lost =</span> <span class="fu">sum</span>(before <span class="sc">&amp;</span> <span class="sc">!</span>after), </span>
+<span id="cb44-67"><a href="#cb44-67" aria-hidden="true" tabindex="-1"></a>      <span class="co"># делим потери на исходно значимые пары, при нуле оставляем NA</span></span>
+<span id="cb44-68"><a href="#cb44-68" aria-hidden="true" tabindex="-1"></a>      <span class="at">lost_pct =</span> <span class="cf">if</span> (raw <span class="sc">&gt;</span> <span class="dv">0</span>) <span class="dv">100</span> <span class="sc">*</span> lost <span class="sc">/</span> raw <span class="cf">else</span> <span class="cn">NA_real_</span></span>
+<span id="cb44-69"><a href="#cb44-69" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb44-70"><a href="#cb44-70" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb44-71"><a href="#cb44-71" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb44-72"><a href="#cb44-72" aria-hidden="true" tabindex="-1"></a>plot_cor <span class="ot">&lt;-</span> <span class="cf">function</span>(</span>
+<span id="cb44-73"><a href="#cb44-73" aria-hidden="true" tabindex="-1"></a>    pairs, yr, </span>
+<span id="cb44-74"><a href="#cb44-74" aria-hidden="true" tabindex="-1"></a>    xs, ys, </span>
+<span id="cb44-75"><a href="#cb44-75" aria-hidden="true" tabindex="-1"></a>    view, counts,</span>
+<span id="cb44-76"><a href="#cb44-76" aria-hidden="true" tabindex="-1"></a>    <span class="at">xlab =</span> <span class="cn">NULL</span>, <span class="at">ylab =</span> <span class="cn">NULL</span>, </span>
+<span id="cb44-77"><a href="#cb44-77" aria-hidden="true" tabindex="-1"></a>    <span class="at">x_labels =</span> <span class="cn">NULL</span>, <span class="at">y_labels =</span> <span class="cn">NULL</span></span>
+<span id="cb44-78"><a href="#cb44-78" aria-hidden="true" tabindex="-1"></a>    ) {</span>
+<span id="cb44-79"><a href="#cb44-79" aria-hidden="true" tabindex="-1"></a>  <span class="co"># определяем, нужно ли отразить пары относительно диагонали</span></span>
+<span id="cb44-80"><a href="#cb44-80" aria-hidden="true" tabindex="-1"></a>  square <span class="ot">&lt;-</span> <span class="fu">is.null</span>(ys) </span>
+<span id="cb44-81"><a href="#cb44-81" aria-hidden="true" tabindex="-1"></a>  <span class="co"># включаем сравнение двух критериев на третьей вкладке</span></span>
+<span id="cb44-82"><a href="#cb44-82" aria-hidden="true" tabindex="-1"></a>  compare <span class="ot">&lt;-</span> view <span class="sc">==</span> <span class="st">&quot;До и после BH&quot;</span> </span>
+<span id="cb44-83"><a href="#cb44-83" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb44-84"><a href="#cb44-84" aria-hidden="true" tabindex="-1"></a>  <span class="co"># В исходных парах индекс столбца меньше индекса строки.</span></span>
+<span id="cb44-85"><a href="#cb44-85" aria-hidden="true" tabindex="-1"></a>  <span class="co"># При отсчёте строк сверху вниз это нижний треугольник.</span></span>
+<span id="cb44-86"><a href="#cb44-86" aria-hidden="true" tabindex="-1"></a>  <span class="co"># помечаем исходные ячейки как не принадлежащие верхнему треугольнику</span></span>
+<span id="cb44-87"><a href="#cb44-87" aria-hidden="true" tabindex="-1"></a>  cells <span class="ot">&lt;-</span> <span class="fu">mutate</span>(pairs, <span class="at">upper =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb44-88"><a href="#cb44-88" aria-hidden="true" tabindex="-1"></a>    <span class="co"># добавляем зеркальные ячейки только для симметричной матрицы</span></span>
+<span id="cb44-89"><a href="#cb44-89" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (square) { </span>
+<span id="cb44-90"><a href="#cb44-90" aria-hidden="true" tabindex="-1"></a>    <span class="co"># согласуем порядок переменных на обеих осях</span></span>
+<span id="cb44-91"><a href="#cb44-91" aria-hidden="true" tabindex="-1"></a>    ys <span class="ot">&lt;-</span> xs </span>
+<span id="cb44-92"><a href="#cb44-92" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">is.null</span>(y_labels)) y_labels <span class="ot">&lt;-</span> x_labels</span>
+<span id="cb44-93"><a href="#cb44-93" aria-hidden="true" tabindex="-1"></a>    <span class="co"># меняем оси местами и помечаем копии без повторного тестирования</span></span>
+<span id="cb44-94"><a href="#cb44-94" aria-hidden="true" tabindex="-1"></a>    cells <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
+<span id="cb44-95"><a href="#cb44-95" aria-hidden="true" tabindex="-1"></a>      cells, </span>
+<span id="cb44-96"><a href="#cb44-96" aria-hidden="true" tabindex="-1"></a>      <span class="fu">rename</span>(pairs, <span class="at">x =</span> y, <span class="at">y =</span> x) <span class="sc">%&gt;%</span></span>
+<span id="cb44-97"><a href="#cb44-97" aria-hidden="true" tabindex="-1"></a>        <span class="fu">mutate</span>(<span class="at">upper =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb44-98"><a href="#cb44-98" aria-hidden="true" tabindex="-1"></a>      )</span>
+<span id="cb44-99"><a href="#cb44-99" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb44-100"><a href="#cb44-100" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb44-101"><a href="#cb44-101" aria-hidden="true" tabindex="-1"></a>  <span class="co"># выбираем пояснение для режима сравнения</span></span>
+<span id="cb44-102"><a href="#cb44-102" aria-hidden="true" tabindex="-1"></a>  note <span class="ot">&lt;-</span> <span class="cf">if</span> (compare <span class="sc">&amp;&amp;</span> square) { </span>
+<span id="cb44-103"><a href="#cb44-103" aria-hidden="true" tabindex="-1"></a>    <span class="co"># указываем критерий для каждого треугольника</span></span>
+<span id="cb44-104"><a href="#cb44-104" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;Ниже диагонали — до BH · Выше — после BH&quot;</span> </span>
+<span id="cb44-105"><a href="#cb44-105" aria-hidden="true" tabindex="-1"></a>  } <span class="cf">else</span> <span class="cf">if</span> (compare) { </span>
+<span id="cb44-106"><a href="#cb44-106" aria-hidden="true" tabindex="-1"></a>    <span class="co"># для прямоугольной матрицы поясняем оформление</span></span>
+<span id="cb44-107"><a href="#cb44-107" aria-hidden="true" tabindex="-1"></a>    <span class="co"># расшифровываем начертание текста и насыщенность заливки</span></span>
+<span id="cb44-108"><a href="#cb44-108" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;Жирный шрифт — после BH · Бледная заливка — только до BH&quot;</span></span>
+<span id="cb44-109"><a href="#cb44-109" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb44-110"><a href="#cb44-110" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb44-111"><a href="#cb44-111" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Сопоставляем подписи по коду переменной, сохраняя порядок строк при развороте Y.</span></span>
+<span id="cb44-112"><a href="#cb44-112" aria-hidden="true" tabindex="-1"></a>  axis_labels <span class="ot">&lt;-</span> <span class="cf">function</span>(vars, labels) {</span>
+<span id="cb44-113"><a href="#cb44-113" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">is.null</span>(labels)) <span class="fu">return</span>(<span class="fu">waiver</span>())</span>
+<span id="cb44-114"><a href="#cb44-114" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">is.null</span>(<span class="fu">names</span>(labels))) {</span>
+<span id="cb44-115"><a href="#cb44-115" aria-hidden="true" tabindex="-1"></a>      <span class="cf">if</span> (<span class="fu">length</span>(labels) <span class="sc">!=</span> <span class="fu">length</span>(vars)) <span class="fu">stop</span>(<span class="st">&quot;Число подписей должно совпадать с числом переменных оси.&quot;</span>)</span>
+<span id="cb44-116"><a href="#cb44-116" aria-hidden="true" tabindex="-1"></a>      <span class="fu">names</span>(labels) <span class="ot">&lt;-</span> vars</span>
+<span id="cb44-117"><a href="#cb44-117" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb44-118"><a href="#cb44-118" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">anyNA</span>(<span class="fu">names</span>(labels)) <span class="sc">||</span> <span class="fu">any</span>(<span class="fu">names</span>(labels) <span class="sc">==</span> <span class="st">&quot;&quot;</span>) <span class="sc">||</span> <span class="fu">anyDuplicated</span>(<span class="fu">names</span>(labels))) {</span>
+<span id="cb44-119"><a href="#cb44-119" aria-hidden="true" tabindex="-1"></a>      <span class="fu">stop</span>(<span class="st">&quot;Укажите уникальные коды переменных для всех подписей оси.&quot;</span>)</span>
+<span id="cb44-120"><a href="#cb44-120" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb44-121"><a href="#cb44-121" aria-hidden="true" tabindex="-1"></a>    <span class="fu">setNames</span>(<span class="fu">coalesce</span>(labels[vars], vars), vars)</span>
+<span id="cb44-122"><a href="#cb44-122" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb44-123"><a href="#cb44-123" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb44-124"><a href="#cb44-124" aria-hidden="true" tabindex="-1"></a>  <span class="co"># берём по одной строке на отображаемую ячейку</span></span>
+<span id="cb44-125"><a href="#cb44-125" aria-hidden="true" tabindex="-1"></a>  cells <span class="sc">%&gt;%</span> </span>
+<span id="cb44-126"><a href="#cb44-126" aria-hidden="true" tabindex="-1"></a>      <span class="co"># задаём порядок осей и оформление ячеек</span></span>
+<span id="cb44-127"><a href="#cb44-127" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>( </span>
+<span id="cb44-128"><a href="#cb44-128" aria-hidden="true" tabindex="-1"></a>      <span class="co"># разворачиваем уровни Y, чтобы первая строка была сверху</span></span>
+<span id="cb44-129"><a href="#cb44-129" aria-hidden="true" tabindex="-1"></a>      <span class="at">x =</span> <span class="fu">factor</span>(x, xs), </span>
+<span id="cb44-130"><a href="#cb44-130" aria-hidden="true" tabindex="-1"></a>      <span class="at">y =</span> <span class="fu">factor</span>(y, <span class="fu">rev</span>(ys)), </span>
+<span id="cb44-131"><a href="#cb44-131" aria-hidden="true" tabindex="-1"></a>      <span class="co"># определяем, для каких пар показывать коэффициент</span></span>
+<span id="cb44-132"><a href="#cb44-132" aria-hidden="true" tabindex="-1"></a>      <span class="at">visible =</span> <span class="fu">case_when</span>( </span>
+<span id="cb44-133"><a href="#cb44-133" aria-hidden="true" tabindex="-1"></a>        <span class="co"># на первой вкладке не фильтруем по значимости</span></span>
+<span id="cb44-134"><a href="#cb44-134" aria-hidden="true" tabindex="-1"></a>        view <span class="sc">==</span> <span class="st">&quot;Все&quot;</span> <span class="sc">~</span> <span class="cn">TRUE</span>, </span>
+<span id="cb44-135"><a href="#cb44-135" aria-hidden="true" tabindex="-1"></a>        <span class="co"># на второй вкладке и вверху третьей используем критерий BH</span></span>
+<span id="cb44-136"><a href="#cb44-136" aria-hidden="true" tabindex="-1"></a>        view <span class="sc">==</span> <span class="st">&quot;Значимые&quot;</span> <span class="sc">|</span> upper <span class="sc">~</span> after, </span>
+<span id="cb44-137"><a href="#cb44-137" aria-hidden="true" tabindex="-1"></a>        <span class="co"># для оставшихся ячеек сравнения используем исходное p</span></span>
+<span id="cb44-138"><a href="#cb44-138" aria-hidden="true" tabindex="-1"></a>        <span class="cn">TRUE</span> <span class="sc">~</span> before</span>
+<span id="cb44-139"><a href="#cb44-139" aria-hidden="true" tabindex="-1"></a>      ), </span>
+<span id="cb44-140"><a href="#cb44-140" aria-hidden="true" tabindex="-1"></a>      <span class="co"># завершаем выбор видимых коэффициентов</span></span>
+<span id="cb44-141"><a href="#cb44-141" aria-hidden="true" tabindex="-1"></a>      <span class="at">faded =</span> compare <span class="sc">&amp;</span> <span class="sc">!</span>square <span class="sc">&amp;</span> before <span class="sc">&amp;</span> <span class="sc">!</span>after, <span class="co"># приглушаем пары, потерявшие значимость в прямоугольной матрице</span></span>
+<span id="cb44-142"><a href="#cb44-142" aria-hidden="true" tabindex="-1"></a>      <span class="co"># выделяем жирным пары, прошедшие BH в прямоугольной матрице</span></span>
+<span id="cb44-143"><a href="#cb44-143" aria-hidden="true" tabindex="-1"></a>      <span class="at">face =</span> <span class="fu">if_else</span>(compare <span class="sc">&amp;</span> <span class="sc">!</span>square <span class="sc">&amp;</span> after, <span class="st">&quot;bold&quot;</span>, <span class="st">&quot;plain&quot;</span>),</span>
+<span id="cb44-144"><a href="#cb44-144" aria-hidden="true" tabindex="-1"></a>      <span class="at">label =</span> <span class="fu">case_when</span>( <span class="co"># формируем подпись из двух строк</span></span>
+<span id="cb44-145"><a href="#cb44-145" aria-hidden="true" tabindex="-1"></a>        <span class="co"># для неопределённой корреляции показываем прочерк и размер выборки</span></span>
+<span id="cb44-146"><a href="#cb44-146" aria-hidden="true" tabindex="-1"></a>        <span class="fu">is.na</span>(r) <span class="sc">&amp;</span> (view <span class="sc">==</span> <span class="st">&quot;Все&quot;</span> <span class="sc">|</span> (compare <span class="sc">&amp;</span> <span class="sc">!</span>square)) <span class="sc">~</span> <span class="fu">paste0</span>(<span class="st">&quot;—</span><span class="sc">\n</span><span class="st">&quot;</span>, n),</span>
+<span id="cb44-147"><a href="#cb44-147" aria-hidden="true" tabindex="-1"></a>        visible <span class="sc">~</span> <span class="fu">sprintf</span>(<span class="st">&quot;%.2f</span><span class="sc">\n</span><span class="st">%d&quot;</span>, r, n), <span class="co"># выводим r с двумя знаками и число полных пар под ним</span></span>
+<span id="cb44-148"><a href="#cb44-148" aria-hidden="true" tabindex="-1"></a>        <span class="cn">TRUE</span> <span class="sc">~</span> <span class="st">&quot;&quot;</span> <span class="co"># скрытые коэффициенты оставляем без подписи</span></span>
+<span id="cb44-149"><a href="#cb44-149" aria-hidden="true" tabindex="-1"></a>      )</span>
+<span id="cb44-150"><a href="#cb44-150" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">%&gt;%</span> <span class="co"># передаём подготовленные ячейки в ggplot</span></span>
+<span id="cb44-151"><a href="#cb44-151" aria-hidden="true" tabindex="-1"></a>    <span class="co"># цветом кодируем r, скрытым ячейкам присваиваем цвет пропуска</span></span>
+<span id="cb44-152"><a href="#cb44-152" aria-hidden="true" tabindex="-1"></a>    <span class="fu">ggplot</span>(</span>
+<span id="cb44-153"><a href="#cb44-153" aria-hidden="true" tabindex="-1"></a>      <span class="fu">aes</span>(</span>
+<span id="cb44-154"><a href="#cb44-154" aria-hidden="true" tabindex="-1"></a>        x, y, </span>
+<span id="cb44-155"><a href="#cb44-155" aria-hidden="true" tabindex="-1"></a>        <span class="at">fill =</span> <span class="fu">if_else</span>(visible, </span>
+<span id="cb44-156"><a href="#cb44-156" aria-hidden="true" tabindex="-1"></a>                       r, <span class="cn">NA_real_</span>)</span>
+<span id="cb44-157"><a href="#cb44-157" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb44-158"><a href="#cb44-158" aria-hidden="true" tabindex="-1"></a>      ) <span class="sc">+</span></span>
+<span id="cb44-159"><a href="#cb44-159" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_x_discrete</span>(</span>
+<span id="cb44-160"><a href="#cb44-160" aria-hidden="true" tabindex="-1"></a>      <span class="at">labels =</span> <span class="fu">axis_labels</span>(</span>
+<span id="cb44-161"><a href="#cb44-161" aria-hidden="true" tabindex="-1"></a>        xs, x_labels</span>
+<span id="cb44-162"><a href="#cb44-162" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb44-163"><a href="#cb44-163" aria-hidden="true" tabindex="-1"></a>      ) <span class="sc">+</span></span>
+<span id="cb44-164"><a href="#cb44-164" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_y_discrete</span>(</span>
+<span id="cb44-165"><a href="#cb44-165" aria-hidden="true" tabindex="-1"></a>      <span class="at">labels =</span> <span class="fu">axis_labels</span>(</span>
+<span id="cb44-166"><a href="#cb44-166" aria-hidden="true" tabindex="-1"></a>        ys, y_labels</span>
+<span id="cb44-167"><a href="#cb44-167" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb44-168"><a href="#cb44-168" aria-hidden="true" tabindex="-1"></a>      ) <span class="sc">+</span></span>
+<span id="cb44-169"><a href="#cb44-169" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_tile</span>(</span>
+<span id="cb44-170"><a href="#cb44-170" aria-hidden="true" tabindex="-1"></a>      <span class="fu">aes</span>(</span>
+<span id="cb44-171"><a href="#cb44-171" aria-hidden="true" tabindex="-1"></a>        <span class="co"># снижаем непрозрачность бледных ячеек до 35%</span></span>
+<span id="cb44-172"><a href="#cb44-172" aria-hidden="true" tabindex="-1"></a>        <span class="at">alpha =</span> <span class="fu">if_else</span>(</span>
+<span id="cb44-173"><a href="#cb44-173" aria-hidden="true" tabindex="-1"></a>          faded, .<span class="dv">35</span>, <span class="dv">1</span></span>
+<span id="cb44-174"><a href="#cb44-174" aria-hidden="true" tabindex="-1"></a>          )</span>
+<span id="cb44-175"><a href="#cb44-175" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb44-176"><a href="#cb44-176" aria-hidden="true" tabindex="-1"></a>      <span class="at">color =</span> <span class="st">&quot;white&quot;</span></span>
+<span id="cb44-177"><a href="#cb44-177" aria-hidden="true" tabindex="-1"></a>      ) <span class="sc">+</span> </span>
+<span id="cb44-178"><a href="#cb44-178" aria-hidden="true" tabindex="-1"></a>    <span class="co"># используем заданные значения прозрачности без пересчёта</span></span>
+<span id="cb44-179"><a href="#cb44-179" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_alpha_identity</span>() <span class="sc">+</span> </span>
+<span id="cb44-180"><a href="#cb44-180" aria-hidden="true" tabindex="-1"></a>              <span class="co"># наносим подписи с выбранным начертанием</span></span>
+<span id="cb44-181"><a href="#cb44-181" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_text</span>(</span>
+<span id="cb44-182"><a href="#cb44-182" aria-hidden="true" tabindex="-1"></a>      <span class="fu">aes</span>(<span class="at">label =</span> label, </span>
+<span id="cb44-183"><a href="#cb44-183" aria-hidden="true" tabindex="-1"></a>          <span class="at">fontface =</span> face), </span>
+<span id="cb44-184"><a href="#cb44-184" aria-hidden="true" tabindex="-1"></a>      <span class="co"># уменьшаем шрифт при большом числе столбцов</span></span>
+<span id="cb44-185"><a href="#cb44-185" aria-hidden="true" tabindex="-1"></a>      <span class="at">size =</span> <span class="cf">if</span> (<span class="fu">length</span>(xs) <span class="sc">&gt;</span> <span class="dv">15</span>) <span class="fl">2.2</span> <span class="cf">else</span> <span class="fl">3.2</span>) <span class="sc">+</span> </span>
+<span id="cb44-186"><a href="#cb44-186" aria-hidden="true" tabindex="-1"></a>    <span class="co"># отрицательные связи показываем синим, положительные красным</span></span>
+<span id="cb44-187"><a href="#cb44-187" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_fill_gradient2</span>(</span>
+<span id="cb44-188"><a href="#cb44-188" aria-hidden="true" tabindex="-1"></a>      <span class="at">name =</span> <span class="st">&quot;r&quot;</span>, </span>
+<span id="cb44-189"><a href="#cb44-189" aria-hidden="true" tabindex="-1"></a>      <span class="at">low =</span> <span class="st">&quot;royalblue&quot;</span>, </span>
+<span id="cb44-190"><a href="#cb44-190" aria-hidden="true" tabindex="-1"></a>      <span class="at">high =</span> <span class="st">&quot;salmon&quot;</span>,</span>
+<span id="cb44-191"><a href="#cb44-191" aria-hidden="true" tabindex="-1"></a>      <span class="co"># белый ноль и серые пропуски</span></span>
+<span id="cb44-192"><a href="#cb44-192" aria-hidden="true" tabindex="-1"></a>      <span class="at">mid =</span> <span class="st">&quot;white&quot;</span>, </span>
+<span id="cb44-193"><a href="#cb44-193" aria-hidden="true" tabindex="-1"></a>      <span class="at">na.value =</span> <span class="st">&quot;gray95&quot;</span>, </span>
+<span id="cb44-194"><a href="#cb44-194" aria-hidden="true" tabindex="-1"></a>      <span class="co"># фиксируем диапазон от −1 до 1</span></span>
+<span id="cb44-195"><a href="#cb44-195" aria-hidden="true" tabindex="-1"></a>      <span class="at">limits =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">1</span>, <span class="dv">1</span>), </span>
+<span id="cb44-196"><a href="#cb44-196" aria-hidden="true" tabindex="-1"></a>      <span class="co"># скрыть легенду, так как есть подписанные значения</span></span>
+<span id="cb44-197"><a href="#cb44-197" aria-hidden="true" tabindex="-1"></a>      <span class="at">guide =</span> <span class="cn">FALSE</span></span>
+<span id="cb44-198"><a href="#cb44-198" aria-hidden="true" tabindex="-1"></a>      ) <span class="sc">+</span></span>
+<span id="cb44-199"><a href="#cb44-199" aria-hidden="true" tabindex="-1"></a>      <span class="co"># добавляем пояснение и итоги проверок</span></span>
+<span id="cb44-200"><a href="#cb44-200" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>( </span>
+<span id="cb44-201"><a href="#cb44-201" aria-hidden="true" tabindex="-1"></a>      <span class="at">x =</span> xlab, </span>
+<span id="cb44-202"><a href="#cb44-202" aria-hidden="true" tabindex="-1"></a>      <span class="at">y =</span> ylab, </span>
+<span id="cb44-203"><a href="#cb44-203" aria-hidden="true" tabindex="-1"></a>      <span class="at">caption =</span> note,</span>
+<span id="cb44-204"><a href="#cb44-204" aria-hidden="true" tabindex="-1"></a>      <span class="co"># задаём формат подзаголовка для всех режимов</span></span>
+<span id="cb44-205"><a href="#cb44-205" aria-hidden="true" tabindex="-1"></a>      <span class="co"># подставляем год и числа уникальных пар до и после BH</span></span>
+<span id="cb44-206"><a href="#cb44-206" aria-hidden="true" tabindex="-1"></a>      <span class="at">subtitle =</span> <span class="fu">sprintf</span>(</span>
+<span id="cb44-207"><a href="#cb44-207" aria-hidden="true" tabindex="-1"></a>        <span class="st">&quot;Набор %s · Проверено пар %d · Значимых до BH %d · После BH %d&quot;</span>,</span>
+<span id="cb44-208"><a href="#cb44-208" aria-hidden="true" tabindex="-1"></a>        yr, </span>
+<span id="cb44-209"><a href="#cb44-209" aria-hidden="true" tabindex="-1"></a>        counts<span class="sc">$</span>tested, </span>
+<span id="cb44-210"><a href="#cb44-210" aria-hidden="true" tabindex="-1"></a>        counts<span class="sc">$</span>raw, </span>
+<span id="cb44-211"><a href="#cb44-211" aria-hidden="true" tabindex="-1"></a>        counts<span class="sc">$</span>adjusted</span>
+<span id="cb44-212"><a href="#cb44-212" aria-hidden="true" tabindex="-1"></a>        ) </span>
+<span id="cb44-213"><a href="#cb44-213" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">+</span> </span>
+<span id="cb44-214"><a href="#cb44-214" aria-hidden="true" tabindex="-1"></a>    <span class="co"># переходим к оформлению осей</span></span>
+<span id="cb44-215"><a href="#cb44-215" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme</span>(</span>
+<span id="cb44-216"><a href="#cb44-216" aria-hidden="true" tabindex="-1"></a>      <span class="at">axis.text.x =</span> <span class="fu">element_text</span>(</span>
+<span id="cb44-217"><a href="#cb44-217" aria-hidden="true" tabindex="-1"></a>        <span class="co"># поворачиваем названия столбцов вертикально</span></span>
+<span id="cb44-218"><a href="#cb44-218" aria-hidden="true" tabindex="-1"></a>        <span class="at">angle =</span> <span class="dv">90</span>, <span class="at">hjust =</span> <span class="dv">1</span>)</span>
+<span id="cb44-219"><a href="#cb44-219" aria-hidden="true" tabindex="-1"></a>      ) </span>
+<span id="cb44-220"><a href="#cb44-220" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb44-221"><a href="#cb44-221" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb44-222"><a href="#cb44-222" aria-hidden="true" tabindex="-1"></a><span class="do">### Пояснения по использования функции</span></span>
+<span id="cb44-223"><a href="#cb44-223" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb44-224"><a href="#cb44-224" aria-hidden="true" tabindex="-1"></a><span class="co"># xlab и ylab задают названия осей, x_labels и y_labels — подписи переменных.</span></span>
+<span id="cb44-225"><a href="#cb44-225" aria-hidden="true" tabindex="-1"></a><span class="co"># Для симметричной матрицы x_labels по умолчанию действует на обе оси.</span></span>
+<span id="cb44-226"><a href="#cb44-226" aria-hidden="true" tabindex="-1"></a><span class="co"># Пример: cor_tabs(students, entry, &quot;expelled&quot;, xlab = &quot;Вступительные испытания&quot;,</span></span>
+<span id="cb44-227"><a href="#cb44-227" aria-hidden="true" tabindex="-1"></a><span class="co">#                   x_labels = c(math = &quot;Математика&quot;, clin = &quot;ТЗ&quot;),</span></span>
+<span id="cb44-228"><a href="#cb44-228" aria-hidden="true" tabindex="-1"></a><span class="co">#                   y_labels = c(expelled = &quot;Отчисление&quot;))</span></span>
+<span id="cb44-229"><a href="#cb44-229" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb44-230"><a href="#cb44-230" aria-hidden="true" tabindex="-1"></a>cor_tabs <span class="ot">&lt;-</span> <span class="cf">function</span>(</span>
+<span id="cb44-231"><a href="#cb44-231" aria-hidden="true" tabindex="-1"></a>    ds, </span>
+<span id="cb44-232"><a href="#cb44-232" aria-hidden="true" tabindex="-1"></a>    xs, </span>
+<span id="cb44-233"><a href="#cb44-233" aria-hidden="true" tabindex="-1"></a>    <span class="at">ys =</span> <span class="cn">NULL</span>, </span>
+<span id="cb44-234"><a href="#cb44-234" aria-hidden="true" tabindex="-1"></a>    <span class="at">xlab =</span> <span class="cn">NULL</span>, </span>
+<span id="cb44-235"><a href="#cb44-235" aria-hidden="true" tabindex="-1"></a>    <span class="at">ylab =</span> <span class="cn">NULL</span>,</span>
+<span id="cb44-236"><a href="#cb44-236" aria-hidden="true" tabindex="-1"></a>    <span class="at">x_labels =</span> <span class="cn">NULL</span>, </span>
+<span id="cb44-237"><a href="#cb44-237" aria-hidden="true" tabindex="-1"></a>    <span class="at">y_labels =</span> <span class="cn">NULL</span>) {</span>
+<span id="cb44-238"><a href="#cb44-238" aria-hidden="true" tabindex="-1"></a>  <span class="co"># открываем блок вкладок Quarto</span></span>
+<span id="cb44-239"><a href="#cb44-239" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;</span><span class="sc">\n</span><span class="st">::: {.panel-tabset}</span><span class="sc">\n\n</span><span class="st">&quot;</span>) </span>
+<span id="cb44-240"><a href="#cb44-240" aria-hidden="true" tabindex="-1"></a>  <span class="co"># создаём список для годовых итогов</span></span>
+<span id="cb44-241"><a href="#cb44-241" aria-hidden="true" tabindex="-1"></a>  totals <span class="ot">&lt;-</span> <span class="fu">list</span>() </span>
+<span id="cb44-242"><a href="#cb44-242" aria-hidden="true" tabindex="-1"></a>  <span class="co"># перебираем наборы в хронологическом порядке</span></span>
+<span id="cb44-243"><a href="#cb44-243" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (yr <span class="cf">in</span> <span class="fu">sort</span>(<span class="fu">unique</span>(ds<span class="sc">$</span>year))) { </span>
+<span id="cb44-244"><a href="#cb44-244" aria-hidden="true" tabindex="-1"></a>    <span class="co"># ограничиваем анализ студентами одного набора</span></span>
+<span id="cb44-245"><a href="#cb44-245" aria-hidden="true" tabindex="-1"></a>    part <span class="ot">&lt;-</span> <span class="fu">filter</span>(ds, year <span class="sc">==</span> yr) </span>
+<span id="cb44-246"><a href="#cb44-246" aria-hidden="true" tabindex="-1"></a>    <span class="co"># получаем столбцы из функции отбора или готового списка</span></span>
+<span id="cb44-247"><a href="#cb44-247" aria-hidden="true" tabindex="-1"></a>    cols <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">is.function</span>(xs)) <span class="fu">xs</span>(part) <span class="cf">else</span> xs </span>
+<span id="cb44-248"><a href="#cb44-248" aria-hidden="true" tabindex="-1"></a>    <span class="co"># аналогично выбираем строки, сохраняя NULL для симметричной матрицы</span></span>
+<span id="cb44-249"><a href="#cb44-249" aria-hidden="true" tabindex="-1"></a>    rows <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">is.function</span>(ys)) <span class="fu">ys</span>(part) <span class="cf">else</span> ys </span>
+<span id="cb44-250"><a href="#cb44-250" aria-hidden="true" tabindex="-1"></a>    <span class="co"># один раз рассчитываем все пары для трёх вкладок</span></span>
+<span id="cb44-251"><a href="#cb44-251" aria-hidden="true" tabindex="-1"></a>    pairs <span class="ot">&lt;-</span> <span class="fu">cor_pairs</span>(part, cols, rows) </span>
+<span id="cb44-252"><a href="#cb44-252" aria-hidden="true" tabindex="-1"></a>    counts <span class="ot">&lt;-</span> <span class="fu">bh_counts</span>(pairs) <span class="co"># подсчитываем результаты до отражения матрицы</span></span>
+<span id="cb44-253"><a href="#cb44-253" aria-hidden="true" tabindex="-1"></a>    <span class="co"># сохраняем год первым столбцом годовой сводки</span></span>
+<span id="cb44-254"><a href="#cb44-254" aria-hidden="true" tabindex="-1"></a>    totals[[<span class="fu">as.character</span>(yr)]] <span class="ot">&lt;-</span> <span class="fu">mutate</span>(counts, <span class="at">year =</span> yr, <span class="at">.before =</span> <span class="dv">1</span>)</span>
+<span id="cb44-255"><a href="#cb44-255" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (view <span class="cf">in</span> <span class="fu">c</span>(<span class="st">&quot;Все&quot;</span>, <span class="st">&quot;Значимые&quot;</span>, <span class="st">&quot;До и после BH&quot;</span>)) { </span>
+<span id="cb44-256"><a href="#cb44-256" aria-hidden="true" tabindex="-1"></a>      <span class="co"># перебираем три способа отображения тех же пар</span></span>
+<span id="cb44-257"><a href="#cb44-257" aria-hidden="true" tabindex="-1"></a>      <span class="co"># создаём заголовок вкладки из года и режима</span></span>
+<span id="cb44-258"><a href="#cb44-258" aria-hidden="true" tabindex="-1"></a>      <span class="fu">cat</span>(<span class="st">&quot;####&quot;</span>, yr, view, <span class="st">&quot;</span><span class="sc">\n\n</span><span class="st">&quot;</span>) </span>
+<span id="cb44-259"><a href="#cb44-259" aria-hidden="true" tabindex="-1"></a>      <span class="fu">print</span>(</span>
+<span id="cb44-260"><a href="#cb44-260" aria-hidden="true" tabindex="-1"></a>        <span class="fu">plot_cor</span>(</span>
+<span id="cb44-261"><a href="#cb44-261" aria-hidden="true" tabindex="-1"></a>          pairs, yr, </span>
+<span id="cb44-262"><a href="#cb44-262" aria-hidden="true" tabindex="-1"></a>          cols, rows, </span>
+<span id="cb44-263"><a href="#cb44-263" aria-hidden="true" tabindex="-1"></a>          view, counts,</span>
+<span id="cb44-264"><a href="#cb44-264" aria-hidden="true" tabindex="-1"></a>          <span class="at">xlab =</span> xlab, </span>
+<span id="cb44-265"><a href="#cb44-265" aria-hidden="true" tabindex="-1"></a>          <span class="at">ylab =</span> ylab,</span>
+<span id="cb44-266"><a href="#cb44-266" aria-hidden="true" tabindex="-1"></a>          <span class="at">x_labels =</span> x_labels, </span>
+<span id="cb44-267"><a href="#cb44-267" aria-hidden="true" tabindex="-1"></a>          <span class="at">y_labels =</span> y_labels</span>
+<span id="cb44-268"><a href="#cb44-268" aria-hidden="true" tabindex="-1"></a>          )</span>
+<span id="cb44-269"><a href="#cb44-269" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb44-270"><a href="#cb44-270" aria-hidden="true" tabindex="-1"></a>      <span class="co"># отделяем рисунок от следующего блока разметки</span></span>
+<span id="cb44-271"><a href="#cb44-271" aria-hidden="true" tabindex="-1"></a>      <span class="fu">cat</span>(<span class="st">&quot;</span><span class="sc">\n\n</span><span class="st">&quot;</span>) </span>
+<span id="cb44-272"><a href="#cb44-272" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb44-273"><a href="#cb44-273" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb44-274"><a href="#cb44-274" aria-hidden="true" tabindex="-1"></a>  <span class="co"># закрываем блок вкладок</span></span>
+<span id="cb44-275"><a href="#cb44-275" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">&quot;:::</span><span class="sc">\n\n</span><span class="st">&quot;</span>) </span>
+<span id="cb44-276"><a href="#cb44-276" aria-hidden="true" tabindex="-1"></a>  <span class="co"># возвращаем сводку без повторной печати под графиками</span></span>
+<span id="cb44-277"><a href="#cb44-277" aria-hidden="true" tabindex="-1"></a>  <span class="fu">invisible</span>(<span class="fu">bind_rows</span>(totals)) </span>
+<span id="cb44-278"><a href="#cb44-278" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
@@ -6527,15 +6666,29 @@ $ raw_events      &lt;chr&gt; &quot;Нет&quot;, &quot;Нет&quot;, &quot;Не
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb45"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="co"># начинаем с отдельных ответов на тест</span></span>
 <span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a>entry_test_scores <span class="sc">%&gt;%</span> </span>
 <span id="cb45-3"><a href="#cb45-3" aria-hidden="true" tabindex="-1"></a>  <span class="co"># добавляем год из анкеты по ID студента</span></span>
-<span id="cb45-4"><a href="#cb45-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(<span class="fu">select</span>(students, id, year), <span class="at">by =</span> <span class="st">&quot;id&quot;</span>) <span class="sc">%&gt;%</span> </span>
-<span id="cb45-5"><a href="#cb45-5" aria-hidden="true" tabindex="-1"></a>  <span class="co"># размещаем вопросы по столбцам, оставляя строку на студента</span></span>
-<span id="cb45-6"><a href="#cb45-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> q, <span class="at">values_from =</span> score) <span class="ot">-&gt;</span> items</span>
-<span id="cb45-7"><a href="#cb45-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb45-8"><a href="#cb45-8" aria-hidden="true" tabindex="-1"></a>available <span class="ot">&lt;-</span> <span class="cf">function</span>(ds) { <span class="co"># выбираем вопросы, представленные в конкретном наборе</span></span>
-<span id="cb45-9"><a href="#cb45-9" aria-hidden="true" tabindex="-1"></a>  <span class="co"># исключаем ID, год и столбцы без единого ответа</span></span>
-<span id="cb45-10"><a href="#cb45-10" aria-hidden="true" tabindex="-1"></a>  ds <span class="sc">%&gt;%</span> <span class="fu">select</span>(<span class="sc">-</span>id, <span class="sc">-</span>year) <span class="sc">%&gt;%</span> <span class="fu">select</span>(<span class="fu">where</span>(\(x) <span class="fu">any</span>(<span class="sc">!</span><span class="fu">is.na</span>(x)))) <span class="sc">%&gt;%</span> <span class="fu">names</span>()</span>
-<span id="cb45-11"><a href="#cb45-11" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb45-12"><a href="#cb45-12" aria-hidden="true" tabindex="-1"></a>bh_items <span class="ot">&lt;-</span> <span class="fu">cor_tabs</span>(items, available) <span class="co"># строим матрицы вопросов и сохраняем итоги BH по годам</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb45-4"><a href="#cb45-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(</span>
+<span id="cb45-5"><a href="#cb45-5" aria-hidden="true" tabindex="-1"></a>    students <span class="sc">%&gt;%</span> </span>
+<span id="cb45-6"><a href="#cb45-6" aria-hidden="true" tabindex="-1"></a>      <span class="fu">select</span>(id, year), </span>
+<span id="cb45-7"><a href="#cb45-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">by =</span> <span class="st">&quot;id&quot;</span>) <span class="sc">%&gt;%</span> </span>
+<span id="cb45-8"><a href="#cb45-8" aria-hidden="true" tabindex="-1"></a>  <span class="co"># размещаем вопросы по столбцам, оставляя строку на студента</span></span>
+<span id="cb45-9"><a href="#cb45-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(</span>
+<span id="cb45-10"><a href="#cb45-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">names_from =</span> q, </span>
+<span id="cb45-11"><a href="#cb45-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">values_from =</span> score</span>
+<span id="cb45-12"><a href="#cb45-12" aria-hidden="true" tabindex="-1"></a>    ) <span class="ot">-&gt;</span> items</span>
+<span id="cb45-13"><a href="#cb45-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb45-14"><a href="#cb45-14" aria-hidden="true" tabindex="-1"></a><span class="co"># выбираем вопросы, представленные в конкретном наборе</span></span>
+<span id="cb45-15"><a href="#cb45-15" aria-hidden="true" tabindex="-1"></a>available <span class="ot">&lt;-</span> <span class="cf">function</span>(ds) { </span>
+<span id="cb45-16"><a href="#cb45-16" aria-hidden="true" tabindex="-1"></a>  <span class="co"># исключаем ID, год и столбцы без единого ответа</span></span>
+<span id="cb45-17"><a href="#cb45-17" aria-hidden="true" tabindex="-1"></a>  ds <span class="sc">%&gt;%</span> </span>
+<span id="cb45-18"><a href="#cb45-18" aria-hidden="true" tabindex="-1"></a>    <span class="fu">select</span>(<span class="sc">-</span>id, <span class="sc">-</span>year) <span class="sc">%&gt;%</span></span>
+<span id="cb45-19"><a href="#cb45-19" aria-hidden="true" tabindex="-1"></a>    <span class="fu">select</span>(</span>
+<span id="cb45-20"><a href="#cb45-20" aria-hidden="true" tabindex="-1"></a>      <span class="fu">where</span>(</span>
+<span id="cb45-21"><a href="#cb45-21" aria-hidden="true" tabindex="-1"></a>        \(x) <span class="fu">any</span>(<span class="sc">!</span><span class="fu">is.na</span>(x))</span>
+<span id="cb45-22"><a href="#cb45-22" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb45-23"><a href="#cb45-23" aria-hidden="true" tabindex="-1"></a>      ) <span class="sc">%&gt;%</span> <span class="fu">names</span>()</span>
+<span id="cb45-24"><a href="#cb45-24" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb45-25"><a href="#cb45-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb45-26"><a href="#cb45-26" aria-hidden="true" tabindex="-1"></a>bh_items <span class="ot">&lt;-</span> <span class="fu">cor_tabs</span>(items, available) <span class="co"># строим матрицы вопросов и сохраняем итоги BH по годам</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-3-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-1" role="tab" aria-controls="tabset-3-1" aria-selected="true" href>2021 Все</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-2" role="tab" aria-controls="tabset-3-2" aria-selected="false" href>2021 Значимые</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-3" role="tab" aria-controls="tabset-3-3" aria-selected="false" href>2021 До и после BH</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-4-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-4" role="tab" aria-controls="tabset-3-4" aria-selected="false" href>2022 Все</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-5-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-5" role="tab" aria-controls="tabset-3-5" aria-selected="false" href>2022 Значимые</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-6-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-6" role="tab" aria-controls="tabset-3-6" aria-selected="false" href>2022 До и после BH</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-7-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-7" role="tab" aria-controls="tabset-3-7" aria-selected="false" href>2023 Все</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-8-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-8" role="tab" aria-controls="tabset-3-8" aria-selected="false" href>2023 Значимые</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-9-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-9" role="tab" aria-controls="tabset-3-9" aria-selected="false" href>2023 До и после BH</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-10-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-10" role="tab" aria-controls="tabset-3-10" aria-selected="false" href>2024 Все</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-11-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-11" role="tab" aria-controls="tabset-3-11" aria-selected="false" href>2024 Значимые</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-12-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-12" role="tab" aria-controls="tabset-3-12" aria-selected="false" href>2024 До и после BH</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-13-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-13" role="tab" aria-controls="tabset-3-13" aria-selected="false" href>2025 Все</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-14-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-14" role="tab" aria-controls="tabset-3-14" aria-selected="false" href>2025 Значимые</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-15-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-15" role="tab" aria-controls="tabset-3-15" aria-selected="false" href>2025 До и после BH</a></li></ul>

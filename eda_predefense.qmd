@@ -722,65 +722,114 @@ hw_mean <- hw %>%
 
 ```{r}
 #| label: correlation-functions
-#| code-summary: Попарные корреляции и вкладки по годам
+#| code-summary: "Попарные корреляции и вкладки по годам"
 
-pair_stats <- function(x, y) { # рассчитываем статистики для одной пары признаков
-  keep <- complete.cases(x, y) # отмечаем строки с обоими известными значениями
-  x <- as.numeric(x[keep]) # оставляем полные пары и переводим логические значения в 0 и 1
-  y <- as.numeric(y[keep]) # берём те же строки второго признака в том же порядке
-  n <- length(x) # считаем студентов именно для этой пары
-  if (n < 3 || sd(x) == 0 || sd(y) == 0) { # проверяем размер выборки и изменчивость обоих признаков
-    return(tibble(n, r = NA_real_, p = NA_real_)) # при невозможности теста сохраняем n и пропуски для r и p
+# рассчитываем статистики для одной пары признаков
+pair_stats <- function(x, y) { 
+  # отмечаем строки с обоими известными значениями
+  keep <- complete.cases(x, y) 
+  # оставляем полные пары и переводим логические значения в 0 и 1
+  x <- as.numeric(x[keep]) 
+  # берём те же строки второго признака в том же порядке
+  y <- as.numeric(y[keep]) 
+  # считаем студентов именно для этой пары
+  n <- length(x) 
+    # проверяем размер выборки и изменчивость обоих признаков
+  if (n < 3 || sd(x) == 0 || sd(y) == 0) { 
+    # при невозможности теста сохраняем n и пропуски для r и p
+    return(tibble(n, r = NA_real_, p = NA_real_)) 
   }
-  test <- cor.test(x, y, method = "pearson") # проверяем двустороннюю гипотезу о нулевой корреляции Пирсона
-  tibble(n, r = unname(test$estimate), p = test$p.value) # возвращаем число наблюдений, коэффициент и исходное p
+  # проверяем двустороннюю гипотезу о нулевой корреляции Пирсона
+  test <- cor.test(x, y, method = "pearson") 
+  # возвращаем число наблюдений, коэффициент и исходное p
+  tibble(n, 
+         r = unname(test$estimate), 
+         p = test$p.value) 
 }
 
-cor_pairs <- function(ds, xs, ys = NULL) { # формируем семейство сравнений одного года и раздела
-  square <- is.null(ys) # отсутствие второго списка означает симметричную матрицу
-  if (square) ys <- xs # используем один набор признаков на обеих осях
-  expand_grid(x = xs, y = ys) %>% # перебираем комбинации столбцов и строк матрицы
-    filter(!square | match(x, xs) < match(y, ys)) %>% # в симметричной матрице убираем диагональ и зеркальные повторы
+# формируем семейство сравнений одного года и раздела
+cor_pairs <- function(ds, xs, ys = NULL) { 
+  # отсутствие второго списка означает симметричную матрицу
+  square <- is.null(ys) 
+  # используем один набор признаков на обеих осях
+  if (square) ys <- xs 
+    # перебираем комбинации столбцов и строк матрицы
+  expand_grid(x = xs, y = ys) %>% 
+    # в симметричной матрице убираем диагональ и зеркальные повторы
+    filter(
+      !square | 
+        match(x, xs) < match(y, ys)) %>% 
     # извлекаем два столбца по именам и рассчитываем статистики пары
-    mutate(result = map2(x, y, \(a, b) pair_stats(ds[[a]], ds[[b]]))) %>%
-    unnest(result) %>% # разворачиваем результат каждой проверки в поля n, r и p
-    mutate( # сопоставляем решения до и после поправки
-      q = p.adjust(p, method = "BH", n = sum(!is.na(p))), # включаем в число проверок BH только вычислимые p
-      before = !is.na(p) & p < .05, # отмечаем исходные p ниже порога 0,05
-      after = !is.na(q) & q < .05 # отмечаем скорректированные p ниже того же порога
+    mutate(
+      result = map2(x, y, 
+                    \(a, b) pair_stats(ds[[a]], ds[[b]]))) %>%
+    # разворачиваем результат каждой проверки в поля n, r и p
+    unnest(result) %>% 
+      # сопоставляем решения до и после поправки
+    mutate( 
+      # включаем в число проверок BH только вычислимые p
+      q = p.adjust(p, method = "BH", n = sum(!is.na(p))), 
+      # отмечаем исходные p ниже порога 0.05
+      before = !is.na(p) & p < .05, 
+      # отмечаем скорректированные p ниже того же порога
+      after = !is.na(q) & q < .05 
     )
 }
 
-bh_counts <- function(pairs) { # готовим числа для подзаголовков и сводной таблицы
-  pairs %>% # берём пары до зеркального отражения
-    summarise( # получаем одну строку на семейство сравнений
-      tested = sum(!is.na(p)), # считаем пары, для которых тест выполнен
-      raw = sum(before), # считаем значимые пары до поправки
-      adjusted = sum(after), # считаем значимые пары после поправки
-      lost = sum(before & !after), # считаем пары, утратившие значимость
+# готовим числа для подзаголовков и сводной таблицы
+bh_counts <- function(pairs) { 
+  # берём пары до зеркального отражения
+  pairs %>% 
+      # получаем одну строку на семейство сравнений
+    summarise( 
+      # считаем пары, для которых тест выполнен
+      tested = sum(!is.na(p)), 
+      # считаем значимые пары до поправки
+      raw = sum(before), 
+      # считаем значимые пары после поправки
+      adjusted = sum(after), 
+      # считаем пары, утратившие значимость
+      lost = sum(before & !after), 
       # делим потери на исходно значимые пары, при нуле оставляем NA
       lost_pct = if (raw > 0) 100 * lost / raw else NA_real_
     )
 }
 
-plot_cor <- function(pairs, yr, xs, ys, view, counts,
-                     xlab = NULL, ylab = NULL, x_labels = NULL, y_labels = NULL) {
-  square <- is.null(ys) # определяем, нужно ли отразить пары относительно диагонали
-  compare <- view == "До и после BH" # включаем сравнение двух критериев на третьей вкладке
+plot_cor <- function(
+    pairs, yr, 
+    xs, ys, 
+    view, counts,
+    xlab = NULL, ylab = NULL, 
+    x_labels = NULL, y_labels = NULL
+    ) {
+  # определяем, нужно ли отразить пары относительно диагонали
+  square <- is.null(ys) 
+  # включаем сравнение двух критериев на третьей вкладке
+  compare <- view == "До и после BH" 
 
   # В исходных парах индекс столбца меньше индекса строки.
   # При отсчёте строк сверху вниз это нижний треугольник.
-  cells <- mutate(pairs, upper = FALSE) # помечаем исходные ячейки как не принадлежащие верхнему треугольнику
-  if (square) { # добавляем зеркальные ячейки только для симметричной матрицы
-    ys <- xs # согласуем порядок переменных на обеих осях
+  # помечаем исходные ячейки как не принадлежащие верхнему треугольнику
+  cells <- mutate(pairs, upper = FALSE)
+    # добавляем зеркальные ячейки только для симметричной матрицы
+  if (square) { 
+    # согласуем порядок переменных на обеих осях
+    ys <- xs 
     if (is.null(y_labels)) y_labels <- x_labels
     # меняем оси местами и помечаем копии без повторного тестирования
-    cells <- bind_rows(cells, rename(pairs, x = y, y = x) %>% mutate(upper = TRUE))
+    cells <- bind_rows(
+      cells, 
+      rename(pairs, x = y, y = x) %>%
+        mutate(upper = TRUE)
+      )
   }
 
-  note <- if (compare && square) { # выбираем пояснение для режима сравнения
-    "Ниже диагонали — до BH · Выше — после BH" # указываем критерий для каждого треугольника
-  } else if (compare) { # для прямоугольной матрицы поясняем оформление
+  # выбираем пояснение для режима сравнения
+  note <- if (compare && square) { 
+    # указываем критерий для каждого треугольника
+    "Ниже диагонали — до BH · Выше — после BH" 
+  } else if (compare) { 
+    # для прямоугольной матрицы поясняем оформление
     # расшифровываем начертание текста и насыщенность заливки
     "Жирный шрифт — после BH · Бледная заливка — только до BH"
   }
@@ -798,14 +847,23 @@ plot_cor <- function(pairs, yr, xs, ys, view, counts,
     setNames(coalesce(labels[vars], vars), vars)
   }
 
-  cells %>% # берём по одной строке на отображаемую ячейку
-    mutate( # задаём порядок осей и оформление ячеек
-      x = factor(x, xs), y = factor(y, rev(ys)), # разворачиваем уровни Y, чтобы первая строка была сверху
-      visible = case_when( # определяем, для каких пар показывать коэффициент
-        view == "Все" ~ TRUE, # на первой вкладке не фильтруем по значимости
-        view == "Значимые" | upper ~ after, # на второй вкладке и вверху третьей используем критерий BH
-        TRUE ~ before # для оставшихся ячеек сравнения используем исходное p
-      ), # завершаем выбор видимых коэффициентов
+  # берём по одной строке на отображаемую ячейку
+  cells %>% 
+      # задаём порядок осей и оформление ячеек
+    mutate( 
+      # разворачиваем уровни Y, чтобы первая строка была сверху
+      x = factor(x, xs), 
+      y = factor(y, rev(ys)), 
+      # определяем, для каких пар показывать коэффициент
+      visible = case_when( 
+        # на первой вкладке не фильтруем по значимости
+        view == "Все" ~ TRUE, 
+        # на второй вкладке и вверху третьей используем критерий BH
+        view == "Значимые" | upper ~ after, 
+        # для оставшихся ячеек сравнения используем исходное p
+        TRUE ~ before
+      ), 
+      # завершаем выбор видимых коэффициентов
       faded = compare & !square & before & !after, # приглушаем пары, потерявшие значимость в прямоугольной матрице
       # выделяем жирным пары, прошедшие BH в прямоугольной матрице
       face = if_else(compare & !square & after, "bold", "plain"),
@@ -817,51 +875,132 @@ plot_cor <- function(pairs, yr, xs, ys, view, counts,
       )
     ) %>% # передаём подготовленные ячейки в ggplot
     # цветом кодируем r, скрытым ячейкам присваиваем цвет пропуска
-    ggplot(aes(x, y, fill = if_else(visible, r, NA_real_))) +
-    scale_x_discrete(labels = axis_labels(xs, x_labels)) +
-    scale_y_discrete(labels = axis_labels(ys, y_labels)) +
-    geom_tile(aes(alpha = if_else(faded, .35, 1)), color = "white") + # снижаем непрозрачность бледных ячеек до 35%
-    scale_alpha_identity() + # используем заданные значения прозрачности без пересчёта
-    geom_text(aes(label = label, fontface = face), # наносим подписи с выбранным начертанием
-              size = if (length(xs) > 15) 2.2 else 3.2) + # уменьшаем шрифт при большом числе столбцов
+    ggplot(
+      aes(
+        x, y, 
+        fill = if_else(visible, 
+                       r, NA_real_)
+        )
+      ) +
+    scale_x_discrete(
+      labels = axis_labels(
+        xs, x_labels
+        )
+      ) +
+    scale_y_discrete(
+      labels = axis_labels(
+        ys, y_labels
+        )
+      ) +
+    geom_tile(
+      aes(
+        # снижаем непрозрачность бледных ячеек до 35%
+        alpha = if_else(
+          faded, .35, 1
+          )
+        ),
+      color = "white"
+      ) + 
+    # используем заданные значения прозрачности без пересчёта
+    scale_alpha_identity() + 
+              # наносим подписи с выбранным начертанием
+    geom_text(
+      aes(label = label, 
+          fontface = face), 
+      # уменьшаем шрифт при большом числе столбцов
+      size = if (length(xs) > 15) 2.2 else 3.2) + 
     # отрицательные связи показываем синим, положительные красным
-    scale_fill_gradient2(name = "r", low = "royalblue", high = "salmon",
-                         mid = "white", limits = c(-1, 1), na.value = "gray95", guide = FALSE) + # фиксируем диапазон от −1 до 1, белый ноль и серые пропуски
-    labs( # добавляем пояснение и итоги проверок
-      x = xlab, y = ylab, caption = note,
+    scale_fill_gradient2(
+      name = "r", 
+      low = "royalblue", 
+      high = "salmon",
+      # белый ноль и серые пропуски
+      mid = "white", 
+      na.value = "gray95", 
+      # фиксируем диапазон от −1 до 1
+      limits = c(-1, 1), 
+      # скрыть легенду, так как есть подписанные значения
+      guide = FALSE
+      ) +
+      # добавляем пояснение и итоги проверок
+    labs( 
+      x = xlab, 
+      y = ylab, 
+      caption = note,
       # задаём формат подзаголовка для всех режимов
-      subtitle = sprintf("Набор %s · Проверено пар %d · Значимых до BH %d · После BH %d",
-                         yr, counts$tested, counts$raw, counts$adjusted) # подставляем год и числа уникальных пар до и после BH
-    ) + # переходим к оформлению осей
-    theme(axis.text.x = element_text(angle = 90, hjust = 1)) # поворачиваем названия столбцов вертикально
+      # подставляем год и числа уникальных пар до и после BH
+      subtitle = sprintf(
+        "Набор %s · Проверено пар %d · Значимых до BH %d · После BH %d",
+        yr, 
+        counts$tested, 
+        counts$raw, 
+        counts$adjusted
+        ) 
+    ) + 
+    # переходим к оформлению осей
+    theme(
+      axis.text.x = element_text(
+        # поворачиваем названия столбцов вертикально
+        angle = 90, hjust = 1)
+      ) 
 }
+
+### Пояснения по использования функции
 
 # xlab и ylab задают названия осей, x_labels и y_labels — подписи переменных.
 # Для симметричной матрицы x_labels по умолчанию действует на обе оси.
 # Пример: cor_tabs(students, entry, "expelled", xlab = "Вступительные испытания",
 #                   x_labels = c(math = "Математика", clin = "ТЗ"),
 #                   y_labels = c(expelled = "Отчисление"))
-cor_tabs <- function(ds, xs, ys = NULL, xlab = NULL, ylab = NULL,
-                     x_labels = NULL, y_labels = NULL) {
-  cat("\n::: {.panel-tabset}\n\n") # открываем блок вкладок Quarto
-  totals <- list() # создаём список для годовых итогов
-  for (yr in sort(unique(ds$year))) { # перебираем наборы в хронологическом порядке
-    part <- filter(ds, year == yr) # ограничиваем анализ студентами одного набора
-    cols <- if (is.function(xs)) xs(part) else xs # получаем столбцы из функции отбора или готового списка
-    rows <- if (is.function(ys)) ys(part) else ys # аналогично выбираем строки, сохраняя NULL для симметричной матрицы
-    pairs <- cor_pairs(part, cols, rows) # один раз рассчитываем все пары для трёх вкладок
+
+cor_tabs <- function(
+    ds, 
+    xs, 
+    ys = NULL, 
+    xlab = NULL, 
+    ylab = NULL,
+    x_labels = NULL, 
+    y_labels = NULL) {
+  # открываем блок вкладок Quarto
+  cat("\n::: {.panel-tabset}\n\n") 
+  # создаём список для годовых итогов
+  totals <- list() 
+  # перебираем наборы в хронологическом порядке
+  for (yr in sort(unique(ds$year))) { 
+    # ограничиваем анализ студентами одного набора
+    part <- filter(ds, year == yr) 
+    # получаем столбцы из функции отбора или готового списка
+    cols <- if (is.function(xs)) xs(part) else xs 
+    # аналогично выбираем строки, сохраняя NULL для симметричной матрицы
+    rows <- if (is.function(ys)) ys(part) else ys 
+    # один раз рассчитываем все пары для трёх вкладок
+    pairs <- cor_pairs(part, cols, rows) 
     counts <- bh_counts(pairs) # подсчитываем результаты до отражения матрицы
     # сохраняем год первым столбцом годовой сводки
     totals[[as.character(yr)]] <- mutate(counts, year = yr, .before = 1)
-    for (view in c("Все", "Значимые", "До и после BH")) { # перебираем три способа отображения тех же пар
-      cat("####", yr, view, "\n\n") # создаём заголовок вкладки из года и режима
-      print(plot_cor(pairs, yr, cols, rows, view, counts,
-                     xlab = xlab, ylab = ylab, x_labels = x_labels, y_labels = y_labels))
-      cat("\n\n") # отделяем рисунок от следующего блока разметки
+    for (view in c("Все", "Значимые", "До и после BH")) { 
+      # перебираем три способа отображения тех же пар
+      # создаём заголовок вкладки из года и режима
+      cat("####", yr, view, "\n\n") 
+      print(
+        plot_cor(
+          pairs, yr, 
+          cols, rows, 
+          view, counts,
+          xlab = xlab, 
+          ylab = ylab,
+          x_labels = x_labels, 
+          y_labels = y_labels
+          )
+        )
+      # отделяем рисунок от следующего блока разметки
+      cat("\n\n") 
     }
   }
-  cat(":::\n\n") # закрываем блок вкладок
-  invisible(bind_rows(totals)) # возвращаем сводку без повторной печати под графиками
+  # закрываем блок вкладок
+  cat(":::\n\n") 
+  # возвращаем сводку без повторной печати под графиками
+  invisible(bind_rows(totals)) 
 }
 ```
 
@@ -877,14 +1016,28 @@ cor_tabs <- function(ds, xs, ys = NULL, xlab = NULL, ylab = NULL,
 # начинаем с отдельных ответов на тест
 entry_test_scores %>% 
   # добавляем год из анкеты по ID студента
-  left_join(select(students, id, year), by = "id") %>% 
+  left_join(
+    students %>% 
+      select(id, year), 
+    by = "id") %>% 
   # размещаем вопросы по столбцам, оставляя строку на студента
-  pivot_wider(names_from = q, values_from = score) -> items
+  pivot_wider(
+    names_from = q, 
+    values_from = score
+    ) -> items
 
-available <- function(ds) { # выбираем вопросы, представленные в конкретном наборе
+# выбираем вопросы, представленные в конкретном наборе
+available <- function(ds) { 
   # исключаем ID, год и столбцы без единого ответа
-  ds %>% select(-id, -year) %>% select(where(\(x) any(!is.na(x)))) %>% names()
+  ds %>% 
+    select(-id, -year) %>%
+    select(
+      where(
+        \(x) any(!is.na(x))
+        )
+      ) %>% names()
 }
+
 bh_items <- cor_tabs(items, available) # строим матрицы вопросов и сохраняем итоги BH по годам
 ```
 
