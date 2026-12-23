@@ -2,13 +2,6 @@
 title: "Эксплораторный анализ успеваемости и отчисления"
 subtitle: "Когорта 2024/25"
 lang: ru
-format:
-  html:
-    toc: true
-    code-fold: true
-    embed-resources: true
-execute:
-  message: false
 ---
 
 ```{r}

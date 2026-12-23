@@ -1,8 +1,14 @@
 /.quarto/
 **/*.quarto_ipynb
+*_cache/
+*_files/
 
-_drafts/*
-docs/
+/_drafts/*
+/docs
 *.Rproj
 .Rhistory
 .Rproj.user
+.RData
+.Ruserdata
+.Renviron
+.DS_Store
