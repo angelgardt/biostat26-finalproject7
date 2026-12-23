@@ -18,6 +18,7 @@ website:
       contents: 
         - data_joining.qmd
         - section: "Архив"
+          contents:
           - spec.qmd
           - preproc_21_22.qmd
           - preproc_24-25.qmd
@@ -27,6 +28,7 @@ website:
       contents: 
         - eda_predefense.qmd
         - section: "Архив"
+          contents:
           - eda_21_22.qmd
           - eda24-25.qmd
           - eda_25-26.qmd
