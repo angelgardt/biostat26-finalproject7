@@ -263,13 +263,9 @@ table1
 #| message: false
 #| warning: false
 
-library(tidyverse)
-library(gt)
-
 grades <- read_csv("data/joined/final/final_grades_general_join.csv")
 students <- read_csv("data/joined/is_expelled.csv")
 
-# Numeric grades only
 scores <- grades |>
   filter(hw == TRUE, !is.na(score_hw)) |>
   transmute(
@@ -285,7 +281,6 @@ scores <- grades |>
     values_from = points
   )
 
-# All students
 data2 <- students |>
   left_join(scores, by = "id") |>
   mutate(
@@ -293,14 +288,12 @@ data2 <- students |>
   ) |>
   arrange(year)
 
-# Mean and standard deviation
 mean_sd <- function(x) {
   x <- x[!is.na(x)]
   if (length(x) == 0) return("—")
   sprintf("%.1f ± %.1f", mean(x), sd(x))
 }
 
-# Table 2
 table2 <- bind_rows(
   mutate(data2, year = "Overall"),
   data2
@@ -424,7 +417,6 @@ scores |>
 entry <- read_csv("data/joined/entrance/entry_summed_scores.csv")
 grades <- read_csv("data/joined/final/final_grades_general_join.csv")
 
-# Admission scores
 exams <- entry |>
   transmute(
     stud_id = id,
@@ -432,7 +424,6 @@ exams <- entry |>
     `Creative assignment` = clin / clin_max * 100
   )
 
-# Course labels
 modules <- c(
   tv_stats = "Probability Theory and Biostatistics",
   multivar = "Multivariable Analysis",
@@ -441,7 +432,6 @@ modules <- c(
   data_manag = "Data Management"
 )
 
-# Academic grades
 scores <- grades |>
   filter(
     hw == TRUE,
@@ -456,7 +446,6 @@ scores <- grades |>
   ) |>
   drop_na(score_hw, points)
 
-# Spearman correlations within each cohort
 cor_year <- scores |>
   group_by(year, course, exam) |>
   summarise(
@@ -470,7 +459,6 @@ cor_year <- scores |>
     variance = (1 + rho^2 / 2) / (n - 3)
   )
 
-# Random-effects meta-analysis
 cor_meta <- cor_year |>
   group_by(course, exam) |>
   group_modify(~ {
@@ -502,7 +490,6 @@ cor_meta <- cor_year |>
     label = sprintf("%.2f\nn = %d", pooled_rho, N)
   )
 
-# Heatmap
 ggplot(cor_meta, aes(x = exam, y = course, fill = pooled_rho)) +
   geom_tile(colour = "white", linewidth = 1) +
   geom_text(aes(label = label), size = 4.5) +
@@ -548,3 +535,464 @@ grades |>
   filter(unique_scores == 1)
 ```
 
+# Корреляции программ ИБ и вступительных
+
+
+```{r}
+#| label: fig-ib-admission-correlations
+#| fig-width: 15
+#| fig-height: 9
+#| message: false
+#| warning: false
+
+
+general <- read_csv("data/joined/general_info.csv")
+entry <- read_csv("data/joined/entrance/entry_summed_scores.csv")
+
+ib_data <- general |>
+  rename_with(tolower) |>
+  transmute(
+    id,
+    year = str_replace(str_sub(id, 1, 7), "_", "/"),
+    ib_study = as.integer(one_year_bioinf | hard_stat),
+    ib_events = as.integer(lectures | online_courses | ngs | workshops | stat)
+  )
+
+exams <- entry |>
+  transmute(
+    id,
+    Stepik = test_score / test_max * 100,
+    `Creative assignment` = clin / clin_max * 100
+  )
+
+cor_ib <- ib_data |>
+  left_join(exams, by = "id") |>
+  pivot_longer(
+    c(ib_study, ib_events),
+    names_to = "predictor",
+    values_to = "status"
+  ) |>
+  pivot_longer(
+    c(Stepik, `Creative assignment`),
+    names_to = "exam",
+    values_to = "score"
+  ) |>
+  drop_na(status, score) |>
+  group_by(year, predictor, exam) |>
+  summarise(
+    n = n(),
+    rho = cor(status, score, method = "spearman"),
+    p = if (n_distinct(status) > 1 && n_distinct(score) > 1) {
+      cor.test(status, score, method = "spearman", exact = FALSE)$p.value
+    } else {
+      NA_real_
+    },
+    .groups = "drop"
+  ) |>
+  group_by(year) |>
+  mutate(
+    p_adj = p.adjust(p, method = "BH")
+  ) |>
+  ungroup() |>
+  mutate(
+    significance = case_when(
+      p_adj < 0.001 ~ "***",
+      p_adj < 0.01  ~ "**",
+      p_adj < 0.05  ~ "*",
+      TRUE ~ ""
+    ),
+    predictor = factor(
+      predictor,
+      levels = c("ib_events", "ib_study"),
+      labels = c(
+        "Participation\nin IB events",
+        "IB student\nor graduate"
+      )
+    ),
+    exam = factor(
+      exam,
+      levels = c("Stepik", "Creative assignment"),
+      labels = c("Stepik", "Creative\nassignment")
+    ),
+    label = if_else(
+      is.na(rho),
+      sprintf("—\nn = %d", n),
+      sprintf("%.2f%s\nn = %d", rho, significance, n)
+    )
+  )
+
+ggplot(cor_ib, aes(x = exam, y = predictor, fill = rho)) +
+  geom_tile(colour = "white", linewidth = 1.2) +
+  geom_text(aes(label = label), size = 5) +
+  facet_wrap(~year, ncol = 3) +
+  scale_fill_gradient2(
+    low = "#2166AC",
+    mid = "white",
+    high = "#B2182B",
+    midpoint = 0,
+    limits = c(-1, 1),
+    na.value = "grey93",
+    name = "Spearman's ρ"
+  ) +
+  labs(
+    title = "Prior IB education, event participation and admission scores",
+    subtitle = "Spearman's rank correlations by academic year",
+    x = NULL,
+    y = NULL,
+    caption = "* p < 0.05, ** p < 0.01, *** p < 0.001 after Benjamini–Hochberg correction within each cohort"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    panel.grid = element_blank(),
+    axis.text = element_text(colour = "black"),
+    strip.text = element_text(face = "bold", size = 14),
+    plot.title = element_text(face = "bold", size = 17),
+    panel.spacing = unit(1.5, "lines"),
+    legend.position = "right"
+  )
+
+cor_ib |>
+  filter(p < 0.05) |>
+  select(year, predictor, exam, n, rho, p, p_adj)
+
+cor_ib |>
+  filter(p_adj < 0.05) |>
+  select(year, predictor, exam, n, rho, p, p_adj)
+```
+
+# Корреляции профессии и вступительных 
+
+
+```{r}
+#| label: fig-occupation-admission-correlations
+#| fig-width: 15
+#| fig-height: 10
+#| message: false
+#| warning: false
+
+library(tidyverse)
+
+general <- read_csv("data/joined/general_info.csv")
+entry <- read_csv("data/joined/entrance/entry_summed_scores.csv")
+
+occupation <- general |>
+  filter(
+    !is.na(job_general_cat),
+    job_general_cat != "госучреждения"
+  ) |>
+  transmute(
+    id,
+    year = str_replace(str_sub(id, 1, 7), "_", "/"),
+    Academia = as.integer(job_general_cat == "академия (наука)"),
+    Industry = as.integer(job_general_cat == "индустрия"),
+    Physicians = as.integer(job_general_cat == "врачи"),
+    Students = as.integer(job_general_cat == "студенты")
+  )
+
+
+exams <- entry |>
+  transmute(
+    id,
+    Stepik = test_score / test_max * 100,
+    `Creative assignment` = clin / clin_max * 100
+  )
+
+
+cor_occupation <- occupation |>
+  left_join(exams, by = "id") |>
+  pivot_longer(
+    c(Academia, Industry, Physicians, Students),
+    names_to = "occupation",
+    values_to = "status"
+  ) |>
+  pivot_longer(
+    c(Stepik, `Creative assignment`),
+    names_to = "exam",
+    values_to = "score"
+  ) |>
+  drop_na(status, score) |>
+  group_by(year, occupation, exam) |>
+  summarise(
+    n = n(),
+    n_group = sum(status),
+    rho = cor(status, score, method = "spearman"),
+    p = if (n_distinct(status) > 1 && n_distinct(score) > 1) {
+      cor.test(status, score, method = "spearman", exact = FALSE)$p.value
+    } else {
+      NA_real_
+    },
+    .groups = "drop"
+  ) |>
+  group_by(year) |>
+  mutate(
+    p_adj = p.adjust(p, method = "BH")
+  ) |>
+  ungroup() |>
+  mutate(
+    significance = case_when(
+      p_adj < 0.001 ~ "***",
+      p_adj < 0.01 ~ "**",
+      p_adj < 0.05 ~ "*",
+      TRUE ~ ""
+    ),
+    occupation = factor(
+      occupation,
+      levels = c("Students", "Physicians", "Industry", "Academia")
+    ),
+    exam = factor(
+      exam,
+      levels = c("Stepik", "Creative assignment"),
+      labels = c("Stepik", "Creative\nassignment")
+    ),
+    label = if_else(
+      is.na(rho),
+      sprintf("—\nn = %d/%d", n_group, n),
+      sprintf("%.2f%s\nn = %d/%d", rho, significance, n_group, n)
+    )
+  )
+
+
+ggplot(cor_occupation, aes(x = exam, y = occupation, fill = rho)) +
+  geom_tile(colour = "white", linewidth = 1.2) +
+  geom_text(aes(label = label), size = 4) +
+  facet_wrap(~year, ncol = 3) +
+  scale_fill_gradient2(
+    low = "#2166AC",
+    mid = "white",
+    high = "#B2182B",
+    midpoint = 0,
+    limits = c(-1, 1),
+    na.value = "grey93",
+    name = "Spearman's ρ"
+  ) +
+  labs(
+    title = "Occupation and admission scores",
+    subtitle = "Spearman's rank correlations by academic year",
+    x = NULL,
+    y = NULL,
+    caption = paste0(
+      "n = students in the occupational group / total students analysed\n",
+      "* p < 0.05, ** p < 0.01, *** p < 0.001 after BH correction within each cohort"
+    )
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    panel.grid = element_blank(),
+    axis.text = element_text(colour = "black"),
+    strip.text = element_text(face = "bold", size = 14),
+    plot.title = element_text(face = "bold", size = 17),
+    panel.spacing = unit(1.5, "lines"),
+    legend.position = "right"
+  )
+
+cor_occupation |>
+  filter(p < 0.05) |>
+  select(year, occupation, exam, n_group, n, rho, p, p_adj)
+
+cor_occupation |>
+  filter(p_adj < 0.05) |>
+  select(year, occupation, exam, n_group, n, rho, p, p_adj)
+```
+
+
+```{r}
+#| label: fig-stepik-overall-correlations
+#| fig-width: 14
+#| fig-height: 9
+#| message: false
+#| warning: false
+
+
+entry <- read_csv("data/joined/entrance/entry_summed_scores.csv")
+grades <- read_csv("data/joined/final/final_grades_general_join.csv")
+
+exams <- entry |>
+  transmute(
+    stud_id = id,
+    stepik = test_score / test_max * 100
+  )
+
+
+scores <- grades |>
+  filter(hw == TRUE, !is.na(score_hw)) |>
+  group_by(year, course) |>
+  filter(!all(score_hw == 1)) |>
+  ungroup() |>
+  group_by(year, stud_id) |>
+  summarise(
+    overall = mean(score_hw) * 100,
+    .groups = "drop"
+  ) |>
+  left_join(exams, by = "stud_id") |>
+  drop_na(stepik, overall) |>
+  mutate(year = str_replace(str_sub(stud_id, 1, 7), "_", "/"))
+
+
+cor_year <- scores |>
+  group_by(year) |>
+  summarise(
+    n = n(),
+    rho = cor(stepik, overall, method = "spearman"),
+    p = cor.test(
+      stepik, overall,
+      method = "spearman",
+      exact = FALSE
+    )$p.value,
+    .groups = "drop"
+  ) |>
+  mutate(
+    p_adj = p.adjust(p, method = "BH"),
+    significance = case_when(
+      p_adj < 0.001 ~ "***",
+      p_adj < 0.01 ~ "**",
+      p_adj < 0.05 ~ "*",
+      TRUE ~ ""
+    ),
+    label = sprintf(
+      "%s\nn = %d | ρ = %.2f%s | p = %.3f",
+      year, n, rho, significance, p_adj
+    )
+  )
+
+scores |>
+  left_join(cor_year, by = "year") |>
+  ggplot(aes(x = stepik, y = overall)) +
+  geom_point(
+    colour = "#2166AC",
+    size = 2.8,
+    alpha = 0.7
+  ) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    colour = "#B2182B",
+    fill = "#F4A6A6",
+    linewidth = 0.9,
+    alpha = 0.25
+  ) +
+  facet_wrap(~label, ncol = 3) +
+  labs(
+    title = "Stepik score and overall academic performance",
+    subtitle = "Spearman's rank correlations by academic year",
+    x = "Stepik score (%)",
+    y = "Overall mean score (%)",
+    caption = "BH-adjusted p-values. * p < 0.05, ** p < 0.01, *** p < 0.001"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    panel.grid.minor = element_blank(),
+    axis.text = element_text(colour = "black"),
+    strip.text = element_text(face = "bold", size = 12),
+    plot.title = element_text(face = "bold", size = 17),
+    panel.spacing = unit(1.5, "lines")
+  )
+
+cor_year |>
+  select(year, n, rho, p, p_adj, significance)
+```
+
+# Степик и дисциплины / отчисление
+
+
+```{r}
+#| label: fig-stepik-outcomes
+#| fig-width: 13
+#| fig-height: 5
+#| message: false
+#| warning: false
+
+library(tidyverse)
+
+entry <- read_csv("data/joined/entrance/entry_summed_scores.csv")
+grades <- read_csv("data/joined/final/final_grades_general_join.csv")
+students <- read_csv("data/joined/is_expelled.csv")
+
+exams <- entry |>
+  transmute(
+    id,
+    year = str_replace(str_sub(id, 1, 7), "_", "/"),
+    stepik = test_score / test_max * 100
+  )
+
+scores <- grades |>
+  filter(
+    hw == TRUE,
+    course %in% c("tv_stats", "multivar")
+  ) |>
+  transmute(
+    id = stud_id,
+    course,
+    grade = score_hw * 100
+  ) |>
+  pivot_wider(
+    names_from = course,
+    values_from = grade
+  )
+
+cor_year <- exams |>
+  left_join(scores, by = "id") |>
+  left_join(students, by = "id") |>
+  mutate(expelled = as.integer(expelled)) |>
+  pivot_longer(
+    c(tv_stats, multivar, expelled),
+    names_to = "outcome",
+    values_to = "value"
+  ) |>
+  drop_na(stepik, value) |>
+  group_by(year, outcome) |>
+  summarise(
+    n = n(),
+    rho = cor(stepik, value, method = "spearman"),
+    p = cor.test(
+      stepik, value,
+      method = "spearman",
+      exact = FALSE
+    )$p.value,
+    .groups = "drop"
+  ) |>
+  mutate(
+    p_adj = p.adjust(p, method = "BH"),
+    significance = case_when(
+      p_adj < 0.001 ~ "***",
+      p_adj < 0.01 ~ "**",
+      p_adj < 0.05 ~ "*",
+      TRUE ~ ""
+    ),
+    outcome = factor(
+      outcome,
+      levels = c("expelled", "multivar", "tv_stats"),
+      labels = c(
+        "Dropout",
+        "Multivariable analysis",
+        "Probability theory and biostatistics"
+      )
+    ),
+    label = sprintf("%.2f%s\nn = %d", rho, significance, n)
+  )
+ggplot(cor_year, aes(x = year, y = outcome, fill = rho)) +
+  geom_tile(colour = "white", linewidth = 1.2) +
+  geom_text(aes(label = label), size = 5) +
+  scale_fill_gradient2(
+    low = "#2166AC",
+    mid = "white",
+    high = "#B2182B",
+    midpoint = 0,
+    limits = c(-1, 1),
+    name = "Spearman's ρ"
+  ) +
+  scale_x_discrete(position = "top") +
+  labs(
+    title = "Stepik score and academic outcomes",
+    x = NULL,
+    y = NULL,
+    caption = "* p < 0.05, ** p < 0.01, *** p < 0.001 after BH correction"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    panel.grid = element_blank(),
+    axis.text = element_text(colour = "black"),
+    axis.text.x = element_text(face = "bold"),
+    plot.title = element_text(face = "bold", size = 16),
+    legend.position = "right"
+  )
+```
