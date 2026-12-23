@@ -47,7 +47,6 @@ execute:
 
 format:
   html:
-    html:
     theme: 
       light: flatly
       dark: darkly
@@ -56,3 +55,5 @@ format:
     toc-title: "Оглавление"
     embed-resources: true
     lightbox: true
+    comments: 
+      hypothesis: true
