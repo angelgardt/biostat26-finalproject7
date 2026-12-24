@@ -25,7 +25,8 @@ library(metafor)
 #| warning: false
 #| echo: false
 
-grViz('digraph DAG {
+grViz(
+  'digraph DAG {
 
   graph [
     rankdir = LR,
@@ -173,7 +174,8 @@ grViz('digraph DAG {
 
   goal -> overall
 
-}')
+}'
+)
 ```
 #  Таблица 1
 
@@ -181,14 +183,18 @@ grViz('digraph DAG {
 read_joined <- function(file) {
   paths <- file.path(c("data/joined", "data_local/joined"), file)
   path <- paths[file.exists(paths)][1]
-  if (is.na(path)) stop("Не найден файл ", file, ". Рабочая папка: ", getwd())
+  if (is.na(path)) {
+    stop("Не найден файл ", file, ". Рабочая папка: ", getwd())
+  }
   read_csv(path, show_col_types = FALSE)
 }
 
 general_info <- read_joined("general_info.csv")
 summed <- "entrance/entry_summed_scores.csv"
 
-if (any(file.exists(file.path(c("data/joined", "data_local/joined"), summed)))) {
+if (
+  any(file.exists(file.path(c("data/joined", "data_local/joined"), summed)))
+) {
   scores <- read_joined(summed) |>
     select(id, test_score, test_max, clin, clin_max)
 } else {
@@ -200,14 +206,20 @@ if (any(file.exists(file.path(c("data/joined", "data_local/joined"), summed)))) 
 }
 
 freq <- function(x) {
-  if (all(is.na(x))) return("—")
+  if (all(is.na(x))) {
+    return("—")
+  }
   sprintf("%d (%.1f%%)", sum(x, na.rm = TRUE), 100 * mean(x, na.rm = TRUE))
 }
 
 mean_sd <- function(x) {
   x <- x[is.finite(x)]
-  if (!length(x)) return("—")
-  if (length(x) == 1) return(sprintf("%.1f ± —", x))
+  if (!length(x)) {
+    return("—")
+  }
+  if (length(x) == 1) {
+    return(sprintf("%.1f ± —", x))
+  }
   sprintf("%.1f ± %.1f", mean(x), sd(x))
 }
 
@@ -217,7 +229,8 @@ d <- general_info |>
   mutate(
     cohort = sprintf("%d/%02d", year, (year + 1) %% 100),
     ib_study = one_year_bioinf | hard_stat,
-    ib_events = lectures | online_courses | ngs | workshops | stat
+    ib_intens = hard_stat | ngs | stat,
+    ib_events = lectures | online_courses | workshops
   ) |>
   arrange(year)
 
@@ -233,7 +246,8 @@ table1 <- bind_rows(mutate(d, cohort = "Всего"), d) |>
     Врачи = freq(job_general_cat == "врачи"),
     Студенты = freq(job_general_cat == "студенты"),
     Госучреждения = freq(job_general_cat == "госучреждения"),
-    `Обучение в ИБ` = freq(ib_study),
+    `Годовое обучение в ИБ` = freq(ib_study),
+    `Интенсивы ИБ` = freq(ib_intens),
     `Участие в мероприятиях ИБ` = freq(ib_events),
     "Stepik, %" = mean_sd(100 * test_score / test_max),
     "Творческое задание, %" = mean_sd(100 * clin / clin_max),
@@ -244,15 +258,16 @@ table1 <- bind_rows(mutate(d, cohort = "Всего"), d) |>
   gt(rowname_col = "Показатель") |>
   tab_stubhead(label = "Показатель") |>
   tab_header(title = "Таблица 1. Характеристика студентов при поступлении") |>
-  tab_row_group("Вступительные испытания", rows = 13:14) |>
-  tab_row_group("Связь с ИБ", rows = 11:12) |>
+  tab_row_group("Вступительные испытания", rows = 14:15) |>
+  tab_row_group("Связь с ИБ", rows = 11:13) |>
   tab_row_group("Род деятельности", rows = 6:10) |>
   tab_row_group("Пол", rows = 4:5) |>
   tab_row_group("Выборка и возраст", rows = 1:3) |>
-  tab_source_note("Категории — n (%) среди известных ответов. Возраст и баллы — среднее ± SD. Баллы указаны в процентах от максимума. Прочерк — нет данных.")
+  tab_source_note(
+    "Категории — n (%) среди известных ответов. Возраст и баллы — среднее ± SD. Баллы указаны в процентах от максимума. Прочерк — нет данных."
+  )
 
 table1
-
 ```
 
 # Таблица с исходами 
@@ -290,7 +305,9 @@ data2 <- students |>
 
 mean_sd <- function(x) {
   x <- x[!is.na(x)]
-  if (length(x) == 0) return("—")
+  if (length(x) == 0) {
+    return("—")
+  }
   sprintf("%.1f ± %.1f", mean(x), sd(x))
 }
 
@@ -306,7 +323,9 @@ table2 <- bind_rows(
     `Quantitative study design` = mean_sd(sample_size),
     `Multivariable analysis` = mean_sd(multivar),
     `Dropouts, n (%)` = sprintf(
-      "%d (%.1f%%)", sum(expelled), mean(expelled) * 100
+      "%d (%.1f%%)",
+      sum(expelled),
+      mean(expelled) * 100
     )
   ) |>
   pivot_longer(
@@ -331,7 +350,6 @@ table2 <- bind_rows(
   )
 
 table2
-
 ```
 
 
@@ -343,7 +361,6 @@ table2
 #| fig-width: 15
 #| fig-height: 10
 #| message: false
-
 
 entry <- read_csv("data/joined/entrance/entry_summed_scores.csv")
 
@@ -413,7 +430,6 @@ scores |>
 #| message: false
 #| warning: false
 
-
 entry <- read_csv("data/joined/entrance/entry_summed_scores.csv")
 grades <- read_csv("data/joined/final/final_grades_general_join.csv")
 
@@ -461,21 +477,22 @@ cor_year <- scores |>
 
 cor_meta <- cor_year |>
   group_by(course, exam) |>
-  group_modify(~ {
+  group_modify(
+    ~ {
+      model <- rma(
+        yi = z,
+        vi = variance,
+        data = .x,
+        method = "REML"
+      )
 
-    model <- rma(
-      yi = z,
-      vi = variance,
-      data = .x,
-      method = "REML"
-    )
-
-    tibble(
-      N = sum(.x$n),
-      k = nrow(.x),
-      pooled_rho = tanh(as.numeric(coef(model)))
-    )
-  }) |>
+      tibble(
+        N = sum(.x$n),
+        k = nrow(.x),
+        pooled_rho = tanh(as.numeric(coef(model)))
+      )
+    }
+  ) |>
   ungroup() |>
   mutate(
     course = factor(
@@ -500,7 +517,7 @@ ggplot(cor_meta, aes(x = exam, y = course, fill = pooled_rho)) +
     midpoint = 0,
     limits = c(-1, 1),
     name = "Pooled\nSpearman's ρ"
-  )  +
+  ) +
   theme_minimal(base_size = 13) +
   theme(
     panel.grid = element_blank(),
@@ -545,17 +562,28 @@ grades |>
 #| message: false
 #| warning: false
 
-
-general <- read_csv("data/joined/general_info.csv")
-entry <- read_csv("data/joined/entrance/entry_summed_scores.csv")
+general <- read_csv("data/joined/general_info.csv", show_col_types = F)
+entry <- read_csv(
+  "data/joined/entrance/entry_summed_scores.csv",
+  show_col_types = F
+)
 
 ib_data <- general |>
   rename_with(tolower) |>
   transmute(
     id,
     year = str_replace(str_sub(id, 1, 7), "_", "/"),
-    ib_study = as.integer(one_year_bioinf | hard_stat),
-    ib_events = as.integer(lectures | online_courses | ngs | workshops | stat)
+    one_year_or_hardstat = as.integer(one_year_bioinf | hard_stat),
+    intens = case_when(
+      (one_year_bioinf | hard_stat) ~ NA_integer_,
+      (ngs | stat) ~ 1,
+      .default = 0
+    ),
+    ib_events = case_when(
+      one_year_bioinf | hard_stat | ngs | stat ~ NA_integer_,
+      (lectures | online_courses | workshops) ~ 1,
+      .default = 0
+    )
   )
 
 exams <- entry |>
@@ -568,7 +596,7 @@ exams <- entry |>
 cor_ib <- ib_data |>
   left_join(exams, by = "id") |>
   pivot_longer(
-    c(ib_study, ib_events),
+    c(one_year_or_hardstat, intens, ib_events),
     names_to = "predictor",
     values_to = "status"
   ) |>
@@ -581,9 +609,11 @@ cor_ib <- ib_data |>
   group_by(year, predictor, exam) |>
   summarise(
     n = n(),
-    rho = cor(status, score, method = "spearman"),
+    n0 = n_distinct(id[status == 0]),
+    n1 = n_distinct(id[status == 1]),
+    rho = cor(status, score, method = "pearson"),
     p = if (n_distinct(status) > 1 && n_distinct(score) > 1) {
-      cor.test(status, score, method = "spearman", exact = FALSE)$p.value
+      cor.test(status, score, method = "pearson", exact = FALSE)$p.value
     } else {
       NA_real_
     },
@@ -597,16 +627,17 @@ cor_ib <- ib_data |>
   mutate(
     significance = case_when(
       p_adj < 0.001 ~ "***",
-      p_adj < 0.01  ~ "**",
-      p_adj < 0.05  ~ "*",
+      p_adj < 0.01 ~ "**",
+      p_adj < 0.05 ~ "*",
       TRUE ~ ""
     ),
     predictor = factor(
       predictor,
-      levels = c("ib_events", "ib_study"),
+      levels = c("ib_events", "intens", "one_year_or_hardstat"),
       labels = c(
-        "Participation\nin IB events",
-        "IB student\nor graduate"
+        "Another educ. events\n(no/yes)",
+        "Another educ. intensives\n(no/yes)",
+        "One-year program or HardStat\n(no/yes)"
       )
     ),
     exam = factor(
@@ -616,8 +647,8 @@ cor_ib <- ib_data |>
     ),
     label = if_else(
       is.na(rho),
-      sprintf("—\nn = %d", n),
-      sprintf("%.2f%s\nn = %d", rho, significance, n)
+      sprintf("—\nn = %d/%d", n0, n1),
+      sprintf("%.2f%s\nn = %d/%d", rho, significance, n0, n1)
     )
   )
 
@@ -632,11 +663,11 @@ ggplot(cor_ib, aes(x = exam, y = predictor, fill = rho)) +
     midpoint = 0,
     limits = c(-1, 1),
     na.value = "grey93",
-    name = "Spearman's ρ"
+    name = "Pearson's ρ"
   ) +
   labs(
     title = "Prior IB education, event participation and admission scores",
-    subtitle = "Spearman's rank correlations by academic year",
+    subtitle = "Correlations by academic year",
     x = NULL,
     y = NULL,
     caption = "* p < 0.05, ** p < 0.01, *** p < 0.001 after Benjamini–Hochberg correction within each cohort"
@@ -644,7 +675,7 @@ ggplot(cor_ib, aes(x = exam, y = predictor, fill = rho)) +
   theme_minimal(base_size = 13) +
   theme(
     panel.grid = element_blank(),
-    axis.text = element_text(colour = "black"),
+    axis.text = element_text(colour = "black", size = 16),
     strip.text = element_text(face = "bold", size = 14),
     plot.title = element_text(face = "bold", size = 17),
     panel.spacing = unit(1.5, "lines"),
@@ -659,6 +690,7 @@ cor_ib |>
   filter(p_adj < 0.05) |>
   select(year, predictor, exam, n, rho, p, p_adj)
 ```
+
 
 # Корреляции профессии и вступительных 
 
@@ -715,9 +747,9 @@ cor_occupation <- occupation |>
   summarise(
     n = n(),
     n_group = sum(status),
-    rho = cor(status, score, method = "spearman"),
+    rho = cor(status, score, method = "pearson"),
     p = if (n_distinct(status) > 1 && n_distinct(score) > 1) {
-      cor.test(status, score, method = "spearman", exact = FALSE)$p.value
+      cor.test(status, score, method = "pearson", exact = FALSE)$p.value
     } else {
       NA_real_
     },
@@ -754,7 +786,7 @@ cor_occupation <- occupation |>
 
 ggplot(cor_occupation, aes(x = exam, y = occupation, fill = rho)) +
   geom_tile(colour = "white", linewidth = 1.2) +
-  geom_text(aes(label = label), size = 4) +
+  geom_text(aes(label = label), size = 5) +
   facet_wrap(~year, ncol = 3) +
   scale_fill_gradient2(
     low = "#2166AC",
@@ -763,11 +795,11 @@ ggplot(cor_occupation, aes(x = exam, y = occupation, fill = rho)) +
     midpoint = 0,
     limits = c(-1, 1),
     na.value = "grey93",
-    name = "Spearman's ρ"
+    name = "Pearson's ρ"
   ) +
   labs(
     title = "Occupation and admission scores",
-    subtitle = "Spearman's rank correlations by academic year",
+    subtitle = "Correlations by academic year",
     x = NULL,
     y = NULL,
     caption = paste0(
@@ -778,8 +810,8 @@ ggplot(cor_occupation, aes(x = exam, y = occupation, fill = rho)) +
   theme_minimal(base_size = 13) +
   theme(
     panel.grid = element_blank(),
-    axis.text = element_text(colour = "black"),
-    strip.text = element_text(face = "bold", size = 14),
+    axis.text = element_text(colour = "black", size=18),
+    strip.text = element_text(face = "bold", size = 16),
     plot.title = element_text(face = "bold", size = 17),
     panel.spacing = unit(1.5, "lines"),
     legend.position = "right"
@@ -801,7 +833,6 @@ cor_occupation |>
 #| fig-height: 9
 #| message: false
 #| warning: false
-
 
 entry <- read_csv("data/joined/entrance/entry_summed_scores.csv")
 grades <- read_csv("data/joined/final/final_grades_general_join.csv")
@@ -832,9 +863,10 @@ cor_year <- scores |>
   group_by(year) |>
   summarise(
     n = n(),
-    rho = cor(stepik, overall, method = "spearman"),
+    rho = cor(stepik, overall, method = "pearson"),
     p = cor.test(
-      stepik, overall,
+      stepik,
+      overall,
       method = "spearman",
       exact = FALSE
     )$p.value,
@@ -850,7 +882,11 @@ cor_year <- scores |>
     ),
     label = sprintf(
       "%s\nn = %d | ρ = %.2f%s | p = %.3f",
-      year, n, rho, significance, p_adj
+      year,
+      n,
+      rho,
+      significance,
+      p_adj
     )
   )
 
@@ -944,7 +980,8 @@ cor_year <- exams |>
     n = n(),
     rho = cor(stepik, value, method = "spearman"),
     p = cor.test(
-      stepik, value,
+      stepik,
+      value,
       method = "spearman",
       exact = FALSE
     )$p.value,
