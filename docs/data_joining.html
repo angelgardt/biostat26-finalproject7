@@ -4532,9 +4532,9 @@ vertical-align: -.125em;
 <pre><code># A tibble: 3 × 7
   id          name              year state city  job_general_cat clin_background
   &lt;chr&gt;       &lt;chr&gt;            &lt;int&gt; &lt;chr&gt; &lt;chr&gt; &lt;chr&gt;           &lt;lgl&gt;          
-1 2022_23-001 Звёздный Ирис     2022 Росс… Моск… студенты        FALSE          
-2 2021_22-009 Звёздный Подсне…  2021 Росс… Санк… академия (наук… FALSE          
-3 2025_26-021 Медовый Цветок    2025 Росс… Крас… студенты        FALSE          </code></pre>
+1 2021_22-018 Жемчужный Лепес…  2021 Росс… Кали… студенты        FALSE          
+2 2024_25-022 Звёздный Лотос    2024 Росс… Сири… академия (наук… FALSE          
+3 2024_25-003 Радужный Огонёк   2024 Поль… Крак… академия (наук… FALSE          </code></pre>
 </div>
 </div>
 <div class="cell">
@@ -4758,11 +4758,11 @@ vertical-align: -.125em;
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 3 × 3
-  name                 sex       age
-  &lt;chr&gt;                &lt;chr&gt;   &lt;dbl&gt;
-1 Солнечный Ландыш     Мужской    25
-2 Жемчужный Огонёк     Женский    37
-3 Лазурный Колокольчик Мужской    29</code></pre>
+  name             sex       age
+  &lt;chr&gt;            &lt;chr&gt;   &lt;dbl&gt;
+1 Звёздный Жемчуг  Женский    23
+2 Ванильный Цветок Женский    40
+3 Лазурный Цветок  Женский    28</code></pre>
 </div>
 </div>
 </section>
@@ -4844,7 +4844,7 @@ vertical-align: -.125em;
 <summary>Код</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>general_info <span class="ot">&lt;-</span> name_year_city_work_table <span class="sc">|&gt;</span></span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(sex_age_table, <span class="at">by =</span> <span class="st">&quot;name&quot;</span>) <span class="sc">|&gt;</span></span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(open_questions_factored, <span class="at">by=</span><span class="st">&quot;id&quot;</span>) <span class="sc">|&gt;</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(open_questions_factored, <span class="at">by =</span> <span class="st">&quot;id&quot;</span>) <span class="sc">|&gt;</span></span>
 <span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(prev_attempts, <span class="at">by =</span> <span class="st">&quot;id&quot;</span>) <span class="sc">|&gt;</span></span>
 <span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(df_events, <span class="at">by =</span> <span class="st">&quot;id&quot;</span>) <span class="sc">|&gt;</span></span>
 <span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(df_raw_city_n_status, <span class="at">by =</span> <span class="st">&quot;id&quot;</span>) <span class="sc">|&gt;</span></span>
@@ -4856,9 +4856,9 @@ vertical-align: -.125em;
 <pre><code># A tibble: 3 × 26
   id         name   year state city  job_general_cat clin_background sex     age
   &lt;chr&gt;      &lt;chr&gt; &lt;int&gt; &lt;chr&gt; &lt;chr&gt; &lt;chr&gt;           &lt;lgl&gt;           &lt;chr&gt; &lt;dbl&gt;
-1 2022_23-0… Лунн…  2022 Росс… Моск… индустрия       FALSE           Мужс…    NA
-2 2022_23-0… Мали…  2022 Росс… Рост… госучреждения   FALSE           Женс…    NA
-3 2023_24-0… Мали…  2023 Росс… Моск… академия (наук… FALSE           Мужс…    44
+1 2022_23-0… Медо…  2022 Росс… Санк… студенты        FALSE           Женс…    NA
+2 2025_26-0… Солн…  2025 Росс… Моск… индустрия       FALSE           Мужс…    28
+3 2025_26-0… Лава…  2025 Росс… Моск… студенты        FALSE           Женс…    24
 # ℹ 17 more variables: base_educ &lt;fct&gt;, r_prog &lt;fct&gt;, working &lt;fct&gt;,
 #   goal &lt;fct&gt;, tools &lt;chr&gt;, tools_specified &lt;fct&gt;, n_prev_attempts &lt;int&gt;,
 #   one_year_bioinf &lt;lgl&gt;, hard_stat &lt;lgl&gt;, stat &lt;lgl&gt;, ngs &lt;lgl&gt;,
@@ -5980,13 +5980,13 @@ vertical-align: -.125em;
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 5 × 7
-     id course           year curr_join       general_join    full_name    hw   
-  &lt;int&gt; &lt;chr&gt;           &lt;int&gt; &lt;chr&gt;           &lt;chr&gt;           &lt;chr&gt;        &lt;lgl&gt;
-1    25 regression       2022 multivar        multivar        8. Многофак… TRUE 
-2    43 biostat_add      2023 biostat_add     biostat_add     Специальные… FALSE
-3    55 stat_prog        2024 data_manag      data_manag      Статистичес… TRUE 
-4     7 data_viz         2021 data_viz        data_viz        Визуализаци… TRUE 
-5    26 industr_biostat  2022 industr_biostat industr_biostat 11. Практик… TRUE </code></pre>
+     id course         year curr_join     general_join  full_name          hw   
+  &lt;int&gt; &lt;chr&gt;         &lt;int&gt; &lt;chr&gt;         &lt;chr&gt;         &lt;chr&gt;              &lt;lgl&gt;
+1    19 sample_size    2022 tv_stats      sample_size   &quot;Расчет размера в… FALSE
+2    64 tv_stats       2025 tv_stats      tv_stats      &quot;1. ТВ и биостати… TRUE 
+3    28 data_manag     2022 data_manag    data_manag    &quot;5. Управления да… FALSE
+4    62 machine_learn  2024 machine_learn machine_learn &quot;Машинное обучени… FALSE
+5    27 research       2022 research      research      &quot;Оценка за научны… TRUE </code></pre>
 </div>
 </div>
 <div class="cell">
@@ -7187,12 +7187,12 @@ vertical-align: -.125em;
 <pre><code># A tibble: 6 × 4
   stud_id     score max_score course         
   &lt;chr&gt;       &lt;dbl&gt;     &lt;dbl&gt; &lt;chr&gt;          
-1 2023_24-017     1         1 machine_learn  
-2 2025_26-028     5         5 multivar       
-3 2022_23-005     4         5 industr_biostat
-4 2024_25-013     1         1 biostat_add    
-5 2025_26-002     1         1 biostat_add    
-6 2022_23-011     1         1 data_auto      </code></pre>
+1 2023_24-007    NA         1 regulatory     
+2 2024_25-016     1         1 biostat_add    
+3 2021_22-014    72       100 stats          
+4 2023_24-023    NA         5 industr_biostat
+5 2024_25-027     3         5 multivar       
+6 2023_24-013     1         1 regulatory     </code></pre>
 </div>
 </div>
 </section>
@@ -7270,11 +7270,11 @@ vertical-align: -.125em;
 <pre><code># A tibble: 5 × 11
   stud_id    course_id req   score max_score score_pct binary_score course  year
   &lt;chr&gt;          &lt;int&gt; &lt;lgl&gt; &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt; &lt;lgl&gt;        &lt;chr&gt;  &lt;int&gt;
-1 2023_24-0…        35 TRUE     67       100     0.67  FALSE        regre…  2023
-2 2023_24-0…        44 TRUE      4         5     0.8   FALSE        indus…  2023
-3 2021_22-0…         4 TRUE     85       100     0.85  FALSE        tv      2021
-4 2025_26-0…        73 TRUE     20        26     0.769 FALSE        regul…  2025
-5 2024_25-0…        50 TRUE     91       100     0.91  FALSE        multi…  2024
+1 2022_23-0…        17 TRUE    100       100      1    FALSE        tv_st…  2022
+2 2023_24-0…        37 TRUE     95       100      0.95 FALSE        data_…  2023
+3 2024_25-0…        48 TRUE     NA       100     NA    FALSE        tv_st…  2024
+4 2025_26-0…        69 TRUE     NA       100     NA    FALSE        data_…  2025
+5 2022_23-0…        21 TRUE     70       100      0.7  FALSE        data_…  2022
 # ℹ 2 more variables: curr_join &lt;chr&gt;, hw &lt;lgl&gt;</code></pre>
 </div>
 </div>
@@ -7415,11 +7415,11 @@ vertical-align: -.125em;
 <pre><code># A tibble: 5 × 11
   stud_id    course_id req   score max_score score_pct binary_score course  year
   &lt;chr&gt;          &lt;int&gt; &lt;lgl&gt; &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt; &lt;lgl&gt;        &lt;chr&gt;  &lt;int&gt;
-1 2023_24-0…        35 TRUE   72         100      0.72 FALSE        regre…  2023
-2 2023_24-0…        39 TRUE  100         100      1    FALSE        tv      2023
-3 2024_25-0…        53 TRUE   65         100      0.65 FALSE        data_…  2024
-4 2023_24-0…        45 TRUE    4.5         5      0.9  FALSE        resea…  2023
-5 2025_26-0…        77 TRUE    4           5      0.8  FALSE        indus…  2025
+1 2023_24-0…        31 TRUE     95       100      0.95 FALSE        ebm     2023
+2 2022_23-0…        27 TRUE      5         5      1    FALSE        resea…  2022
+3 2025_26-0…        64 TRUE     60       100      0.6  FALSE        tv_st…  2025
+4 2024_25-0…        48 TRUE     80       100      0.8  FALSE        tv_st…  2024
+5 2025_26-0…        67 TRUE     80       100      0.8  FALSE        ebm     2025
 # ℹ 2 more variables: general_join &lt;chr&gt;, hw &lt;lgl&gt;</code></pre>
 </div>
 </div>
@@ -7469,7 +7469,7 @@ vertical-align: -.125em;
 <span id="cb83-8"><a href="#cb83-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>() <span class="sc">|&gt;</span></span>
 <span id="cb83-9"><a href="#cb83-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="st">&quot;course&quot;</span> <span class="ot">=</span> general_join, year, <span class="st">&quot;hw&quot;</span> <span class="ot">=</span> any_hw)</span>
 <span id="cb83-10"><a href="#cb83-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb83-11"><a href="#cb83-11" aria-hidden="true" tabindex="-1"></a>general_lecture_courses <span class="co">#|&gt; slice_sample(n = 5)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb83-11"><a href="#cb83-11" aria-hidden="true" tabindex="-1"></a>general_lecture_courses</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 16 × 3
@@ -7503,23 +7503,17 @@ vertical-align: -.125em;
 <span id="cb85-5"><a href="#cb85-5" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
 <span id="cb85-6"><a href="#cb85-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">inner_join</span>(general_lecture_courses, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;year&quot;</span>, <span class="st">&quot;course&quot;</span>)) <span class="sc">|&gt;</span></span>
 <span id="cb85-7"><a href="#cb85-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="sc">-</span><span class="fu">c</span>(score, max_score))</span>
-<span id="cb85-8"><a href="#cb85-8" aria-hidden="true" tabindex="-1"></a>general_lecture_grades</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb85-8"><a href="#cb85-8" aria-hidden="true" tabindex="-1"></a>general_lecture_grades <span class="sc">|&gt;</span> <span class="fu">slice_sample</span>(<span class="at">n =</span> <span class="dv">5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 432 × 5
-   stud_id     course         year score_pct hw   
-   &lt;chr&gt;       &lt;chr&gt;         &lt;int&gt;     &lt;dbl&gt; &lt;lgl&gt;
- 1 2021_22-001 bioeq          2021         1 FALSE
- 2 2021_22-001 machine_learn  2021         1 FALSE
- 3 2021_22-001 sample_size    2021         1 FALSE
- 4 2021_22-002 bioeq          2021         1 FALSE
- 5 2021_22-002 machine_learn  2021         1 FALSE
- 6 2021_22-002 sample_size    2021         1 FALSE
- 7 2021_22-003 bioeq          2021         1 FALSE
- 8 2021_22-003 machine_learn  2021         1 FALSE
- 9 2021_22-003 sample_size    2021         1 FALSE
-10 2021_22-004 bioeq          2021        NA FALSE
-# ℹ 422 more rows</code></pre>
+<pre><code># A tibble: 5 × 5
+  stud_id     course         year score_pct hw   
+  &lt;chr&gt;       &lt;chr&gt;         &lt;int&gt;     &lt;dbl&gt; &lt;lgl&gt;
+1 2025_26-016 biostat_add    2025         1 FALSE
+2 2023_24-019 machine_learn  2023         1 FALSE
+3 2024_25-035 biostat_add    2024         1 FALSE
+4 2024_25-006 bioeq          2024         1 FALSE
+5 2023_24-016 biostat_add    2023         1 FALSE</code></pre>
 </div>
 </div>
 <div class="cell">
@@ -7539,24 +7533,20 @@ vertical-align: -.125em;
 <details class="code-fold">
 <summary>Код</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb88"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb88-1"><a href="#cb88-1" aria-hidden="true" tabindex="-1"></a>general_final_grades_by_hw <span class="sc">|&gt;</span></span>
-<span id="cb88-2"><a href="#cb88-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(all_expelled, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;stud_id&quot;</span> <span class="ot">=</span> <span class="st">&quot;id&quot;</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb88-3"><a href="#cb88-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>((expelled <span class="sc">==</span> F) <span class="sc">&amp;</span> <span class="fu">is.na</span>(score_hw) <span class="sc">&amp;</span> (hw <span class="sc">==</span> T))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb88-2"><a href="#cb88-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="sc">!</span>(stud_id <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">&quot;2024_25-033&quot;</span>, <span class="st">&quot;2025_26-032&quot;</span>))) <span class="sc">|&gt;</span></span>
+<span id="cb88-3"><a href="#cb88-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(all_expelled, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;stud_id&quot;</span> <span class="ot">=</span> <span class="st">&quot;id&quot;</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb88-4"><a href="#cb88-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>((expelled <span class="sc">==</span> F) <span class="sc">&amp;</span> <span class="fu">is.na</span>(score_hw) <span class="sc">&amp;</span> (hw <span class="sc">==</span> T))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 25 × 6
-    year stud_id     course     score_hw hw    expelled
-   &lt;int&gt; &lt;chr&gt;       &lt;chr&gt;         &lt;dbl&gt; &lt;lgl&gt; &lt;lgl&gt;   
- 1  2021 2021_22-001 ebm              NA TRUE  FALSE   
- 2  2021 2021_22-006 ebm              NA TRUE  FALSE   
- 3  2021 2021_22-010 ebm              NA TRUE  FALSE   
- 4  2021 2021_22-015 ebm              NA TRUE  FALSE   
- 5  2021 2021_22-022 multivar         NA TRUE  FALSE   
- 6  2024 2024_25-006 research         NA TRUE  FALSE   
- 7  2024 2024_25-033 data_auto        NA TRUE  FALSE   
- 8  2024 2024_25-033 data_manag       NA TRUE  FALSE   
- 9  2024 2024_25-033 data_viz         NA TRUE  FALSE   
-10  2024 2024_25-033 ebm              NA TRUE  FALSE   
-# ℹ 15 more rows</code></pre>
+<pre><code># A tibble: 6 × 6
+   year stud_id     course   score_hw hw    expelled
+  &lt;int&gt; &lt;chr&gt;       &lt;chr&gt;       &lt;dbl&gt; &lt;lgl&gt; &lt;lgl&gt;   
+1  2021 2021_22-001 ebm            NA TRUE  FALSE   
+2  2021 2021_22-006 ebm            NA TRUE  FALSE   
+3  2021 2021_22-010 ebm            NA TRUE  FALSE   
+4  2021 2021_22-015 ebm            NA TRUE  FALSE   
+5  2021 2021_22-022 multivar       NA TRUE  FALSE   
+6  2024 2024_25-006 research       NA TRUE  FALSE   </code></pre>
 </div>
 </div>
 <p>Всё логично, составляющие (medical_data, anova) неожиданно пустые</p>
