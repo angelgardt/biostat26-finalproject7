@@ -228,7 +228,7 @@ d <- general_info |>
   left_join(scores, by = "id", relationship = "one-to-one") |>
   mutate(
     cohort = sprintf("%d/%02d", year, (year + 1) %% 100),
-    ib_study = one_year_bioinf | hard_stat,
+    ib_study = one_year_bioinf,
     ib_intens = hard_stat | ngs | stat,
     ib_events = lectures | online_courses | workshops
   ) |>
@@ -422,6 +422,344 @@ scores |>
     legend.position = "right"
   )
 ```
+
+
+
+
+```{r}
+#| label: correlation-functions
+#| code-summary: "Попарные корреляции и вкладки по годам"
+
+# рассчитываем статистики для одной пары признаков
+pair_stats <- function(x, y) {
+  # отмечаем строки с обоими известными значениями
+  keep <- complete.cases(x, y)
+  # оставляем полные пары и переводим логические значения в 0 и 1
+  x <- as.numeric(x[keep])
+  # берём те же строки второго признака в том же порядке
+  y <- as.numeric(y[keep])
+  # считаем студентов именно для этой пары
+  n <- length(x)
+  # проверяем размер выборки и изменчивость обоих признаков
+  if (n < 3 || sd(x) == 0 || sd(y) == 0) {
+    # при невозможности теста сохраняем n и пропуски для r и p
+    return(tibble(n, r = NA_real_, p = NA_real_))
+  }
+  # проверяем двустороннюю гипотезу о нулевой корреляции Пирсона
+  test <- cor.test(x, y, method = "pearson")
+  # возвращаем число наблюдений, коэффициент и исходное p
+  tibble(n, r = unname(test$estimate), p = test$p.value)
+}
+
+# формируем семейство сравнений одного года и раздела
+cor_pairs <- function(ds, xs, ys = NULL) {
+  # отсутствие второго списка означает симметричную матрицу
+  square <- is.null(ys)
+  # используем один набор признаков на обеих осях
+  if (square) {
+    ys <- xs
+  }
+
+  missing_cols <- setdiff(c(xs, ys), names(ds))
+
+  if (length(missing_cols) > 0) {
+    stop(
+      "Отсутствуют столбцы: ",
+      paste(missing_cols, collapse = ", ")
+    )
+  }
+
+  # перебираем комбинации столбцов и строк матрицы
+  expand_grid(x = xs, y = ys) %>%
+    # в симметричной матрице убираем диагональ и зеркальные повторы
+    filter(
+      !square |
+        match(x, xs) < match(y, ys)
+    ) %>%
+    # извлекаем два столбца по именам и рассчитываем статистики пары
+    mutate(
+      result = map2(x, y, \(a, b) pair_stats(ds[[a]], ds[[b]]))
+    ) %>%
+    # разворачиваем результат каждой проверки в поля n, r и p
+    unnest(result) %>%
+    # сопоставляем решения до и после поправки
+    mutate(
+      # включаем в число проверок BH только вычислимые p
+      q = p.adjust(p, method = "BH", n = sum(!is.na(p))),
+      # отмечаем исходные p ниже порога 0.05
+      before = !is.na(p) & p < .05,
+      # отмечаем скорректированные p ниже того же порога
+      after = !is.na(q) & q < .05
+    )
+}
+
+# готовим числа для подзаголовков и сводной таблицы
+bh_counts <- function(pairs) {
+  # берём пары до зеркального отражения
+  pairs %>%
+    # получаем одну строку на семейство сравнений
+    summarise(
+      # считаем пары, для которых тест выполнен
+      tested = sum(!is.na(p)),
+      # считаем значимые пары до поправки
+      raw = sum(before),
+      # считаем значимые пары после поправки
+      adjusted = sum(after),
+      # считаем пары, утратившие значимость
+      lost = sum(before & !after),
+      # делим потери на исходно значимые пары, при нуле оставляем NA
+      lost_pct = if (raw > 0) 100 * lost / raw else NA_real_
+    )
+}
+
+plot_cor <- function(
+  pairs,
+  yr,
+  xs,
+  ys,
+  view,
+  counts,
+  xlab = NULL,
+  ylab = NULL,
+  x_labels = NULL,
+  y_labels = NULL
+) {
+  # определяем, нужно ли отразить пары относительно диагонали
+  square <- is.null(ys)
+  # включаем сравнение двух критериев на третьей вкладке
+  compare <- view == "До и после BH"
+
+  # В исходных парах индекс столбца меньше индекса строки.
+  # При отсчёте строк сверху вниз это нижний треугольник.
+  # помечаем исходные ячейки как не принадлежащие верхнему треугольнику
+  cells <- mutate(pairs, upper = FALSE)
+  # добавляем зеркальные ячейки только для симметричной матрицы
+  if (square) {
+    # согласуем порядок переменных на обеих осях
+    ys <- xs
+    if (is.null(y_labels)) {
+      y_labels <- x_labels
+    }
+    # меняем оси местами и помечаем копии без повторного тестирования
+    cells <- bind_rows(
+      cells,
+      rename(pairs, x = y, y = x) %>%
+        mutate(upper = TRUE)
+    )
+  }
+
+  # выбираем пояснение для режима сравнения
+  note <- if (compare && square) {
+    # указываем критерий для каждого треугольника
+    "Ниже диагонали — до BH · Выше — после BH"
+  } else if (compare) {
+    # для прямоугольной матрицы поясняем оформление
+    # расшифровываем начертание текста и насыщенность заливки
+    "Жирный шрифт — после BH · Бледная заливка — только до BH"
+  }
+
+  # Сопоставляем подписи по коду переменной, сохраняя порядок строк при развороте Y.
+  axis_labels <- function(vars, labels) {
+    if (is.null(labels)) {
+      return(waiver())
+    }
+    if (is.null(names(labels))) {
+      if (length(labels) != length(vars)) {
+        stop("Число подписей должно совпадать с числом переменных оси.")
+      }
+      names(labels) <- vars
+    }
+    if (
+      anyNA(names(labels)) ||
+        any(names(labels) == "") ||
+        anyDuplicated(names(labels))
+    ) {
+      stop("Укажите уникальные коды переменных для всех подписей оси.")
+    }
+    setNames(coalesce(labels[vars], vars), vars)
+  }
+
+  # берём по одной строке на отображаемую ячейку
+  cells %>%
+    # задаём порядок осей и оформление ячеек
+    mutate(
+      stars = case_when(
+        is.na(q) ~ "",
+        q < 0.001 ~ "***",
+        q < 0.01 ~ "**",
+        q < 0.05 ~ "*",
+        TRUE ~ ""
+      ),
+      # разворачиваем уровни Y, чтобы первая строка была сверху
+      x = factor(x, xs),
+      y = factor(y, rev(ys)),
+      # определяем, для каких пар показывать коэффициент
+      visible = case_when(
+        # на первой вкладке не фильтруем по значимости
+        view == "Все" ~ TRUE,
+        # на второй вкладке и вверху третьей используем критерий BH
+        view == "Значимые" | upper ~ after,
+        # для оставшихся ячеек сравнения используем исходное p
+        TRUE ~ before
+      ),
+      # завершаем выбор видимых коэффициентов
+      faded = compare & !square & before & !after, # приглушаем пары, потерявшие значимость в прямоугольной матрице
+      # выделяем жирным пары, прошедшие BH в прямоугольной матрице
+      face = if_else(compare & !square & after, "bold", "plain"),
+      label = case_when(
+        is.na(r) & (view == "Все" | (compare & !square)) ~ paste0("—\n", n),
+        visible ~ paste0(sprintf("%.2f", r), stars, "\n", n),
+        TRUE ~ ""
+      )
+    ) %>% # передаём подготовленные ячейки в ggplot
+    # цветом кодируем r, скрытым ячейкам присваиваем цвет пропуска
+    ggplot(
+      aes(
+        x,
+        y,
+        fill = if_else(visible, r, NA_real_)
+      )
+    ) +
+    scale_x_discrete(
+      labels = axis_labels(
+        xs,
+        x_labels
+      )
+    ) +
+    scale_y_discrete(
+      labels = axis_labels(
+        ys,
+        y_labels
+      )
+    ) +
+    geom_tile(
+      aes(
+        # снижаем непрозрачность бледных ячеек до 35%
+        alpha = if_else(
+          faded,
+          .35,
+          1
+        )
+      ),
+      color = "white"
+    ) +
+    # используем заданные значения прозрачности без пересчёта
+    scale_alpha_identity() +
+    # наносим подписи с выбранным начертанием
+    geom_text(
+      aes(label = label, fontface = face),
+      # уменьшаем шрифт при большом числе столбцов
+      size = if (length(xs) > 15) 2.2 else 3.2
+    ) +
+    # отрицательные связи показываем синим, положительные красным
+    scale_fill_gradient2(
+      name = "r",
+      low = "royalblue",
+      high = "salmon",
+      # белый ноль и серые пропуски
+      mid = "white",
+      na.value = "gray95",
+      # фиксируем диапазон от −1 до 1
+      limits = c(-1, 1),
+      # скрыть легенду, так как есть подписанные значения
+      guide = FALSE
+    ) +
+    # добавляем пояснение и итоги проверок
+    labs(
+      x = xlab,
+      y = ylab,
+      caption = note,
+      # задаём формат подзаголовка для всех режимов
+      # подставляем год и числа уникальных пар до и после BH
+      subtitle = sprintf(
+        "Набор %s · Проверено пар %d · Значимых до BH %d · После BH %d",
+        yr,
+        counts$tested,
+        counts$raw,
+        counts$adjusted
+      )
+    ) +
+    # переходим к оформлению осей
+    theme(
+      axis.text.x = element_text(
+        # поворачиваем названия столбцов вертикально
+        angle = 90,
+        hjust = 1
+      )
+    )
+}
+
+### Пояснения по использования функции
+
+# xlab и ylab задают названия осей, x_labels и y_labels — подписи переменных.
+# Для симметричной матрицы x_labels по умолчанию действует на обе оси.
+# Пример: cor_tabs(students, entry, "expelled", xlab = "Вступительные испытания",
+#                   x_labels = c(math = "Математика", clin = "ТЗ"),
+#                   y_labels = c(expelled = "Отчисление"))
+
+# cor_tabs <- function(
+cor_plots_all <- function(
+  ds,
+  xs,
+  ys = NULL,
+  xlab = NULL,
+  ylab = NULL,
+  x_labels = NULL,
+  y_labels = NULL,
+  stars = TRUE
+) {
+  totals <- list()
+
+  for (yr in sort(unique(ds$year))) {
+    part <- filter(ds, year == yr)
+    cols <- if (is.function(xs)) xs(part) else xs
+    rows <- if (is.function(ys)) ys(part) else ys
+    pairs <- cor_pairs(part, cols, rows)
+    counts <- bh_counts(pairs)
+
+    totals[[as.character(yr)]] <- mutate(counts, year = yr, .before = 1)
+
+    cat("####", yr, "\n\n")
+    print(
+      plot_cor(
+        pairs,
+        yr,
+        cols,
+        rows,
+        view = "Все", # <-- фиксируем режим
+        counts,
+        xlab = xlab,
+        ylab = ylab,
+        x_labels = x_labels,
+        y_labels = y_labels
+        # stars = stars
+      )
+    )
+    cat("\n\n")
+  }
+
+  invisible(bind_rows(totals))
+}
+```
+
+
+```{r}
+students <- read_csv("data/tmp_students.csv", show_col_types = F)
+cor_plots_all(
+  students,
+  entry,
+  "expelled",
+  xlab = "Вступительные испытания",
+  x_labels = c(math = "Математика", clin = "ТЗ"),
+  y_labels = c(expelled = "Отчисление")
+)
+```
+
+
+
+
+
+# Мета-анализ корреляций входного тестирования и творческого с отдельными дисциплинами
 
 ```{r}
 #| label: fig-meta-correlations
@@ -810,7 +1148,7 @@ ggplot(cor_occupation, aes(x = exam, y = occupation, fill = rho)) +
   theme_minimal(base_size = 13) +
   theme(
     panel.grid = element_blank(),
-    axis.text = element_text(colour = "black", size=18),
+    axis.text = element_text(colour = "black", size = 18),
     strip.text = element_text(face = "bold", size = 16),
     plot.title = element_text(face = "bold", size = 17),
     panel.spacing = unit(1.5, "lines"),
@@ -828,7 +1166,7 @@ cor_occupation |>
 
 # Связь итогового балла со вступительным
 
-```{r}
+```{r regression-n-corr}
 #| label: fig-stepik-overall-correlations
 #| fig-width: 14
 #| fig-height: 9
@@ -928,10 +1266,136 @@ cor_year |>
   select(year, n, rho, p, p_adj, significance)
 ```
 
+
+```{r corr-only}
+library(tidyverse)
+
+general <- read_csv("data/joined/general_info.csv")
+entry <- read_csv("data/joined/entrance/entry_summed_scores.csv")
+
+occupation <- general |>
+  filter(
+    !is.na(job_general_cat),
+    job_general_cat != "госучреждения"
+  ) |>
+  transmute(
+    id,
+    year = str_replace(str_sub(id, 1, 7), "_", "/"),
+    Academia = as.integer(job_general_cat == "академия (наука)"),
+    Industry = as.integer(job_general_cat == "индустрия"),
+    Physicians = as.integer(job_general_cat == "врачи"),
+    Students = as.integer(job_general_cat == "студенты")
+  )
+
+
+exams <- entry |>
+  transmute(
+    id,
+    Stepik = test_score / test_max * 100,
+    `Creative assignment` = clin / clin_max * 100
+  )
+
+
+cor_occupation <- occupation |>
+  left_join(exams, by = "id") |>
+  pivot_longer(
+    c(Academia, Industry, Physicians, Students),
+    names_to = "occupation",
+    values_to = "status"
+  ) |>
+  pivot_longer(
+    c(Stepik, `Creative assignment`),
+    names_to = "exam",
+    values_to = "score"
+  ) |>
+  drop_na(status, score) |>
+  group_by(year, occupation, exam) |>
+  summarise(
+    n = n(),
+    n_group = sum(status),
+    rho = cor(status, score, method = "pearson"),
+    p = if (n_distinct(status) > 1 && n_distinct(score) > 1) {
+      cor.test(status, score, method = "pearson", exact = FALSE)$p.value
+    } else {
+      NA_real_
+    },
+    .groups = "drop"
+  ) |>
+  group_by(year) |>
+  mutate(
+    p_adj = p.adjust(p, method = "BH")
+  ) |>
+  ungroup() |>
+  mutate(
+    significance = case_when(
+      p_adj < 0.001 ~ "***",
+      p_adj < 0.01 ~ "**",
+      p_adj < 0.05 ~ "*",
+      TRUE ~ ""
+    ),
+    occupation = factor(
+      occupation,
+      levels = c("Students", "Physicians", "Industry", "Academia")
+    ),
+    exam = factor(
+      exam,
+      levels = c("Stepik", "Creative assignment"),
+      labels = c("Stepik", "Creative\nassignment")
+    ),
+    label = if_else(
+      is.na(rho),
+      sprintf("—\nn = %d/%d", n_group, n),
+      sprintf("%.2f%s\nn = %d/%d", rho, significance, n_group, n)
+    )
+  )
+
+
+ggplot(cor_occupation, aes(x = exam, y = occupation, fill = rho)) +
+  geom_tile(colour = "white", linewidth = 1.2) +
+  geom_text(aes(label = label), size = 5) +
+  facet_wrap(~year, ncol = 3) +
+  scale_fill_gradient2(
+    low = "#2166AC",
+    mid = "white",
+    high = "#B2182B",
+    midpoint = 0,
+    limits = c(-1, 1),
+    na.value = "grey93",
+    name = "Pearson's ρ"
+  ) +
+  labs(
+    title = "Occupation and admission scores",
+    subtitle = "Correlations by academic year",
+    x = NULL,
+    y = NULL,
+    caption = paste0(
+      "n = students in the occupational group / total students analysed\n",
+      "* p < 0.05, ** p < 0.01, *** p < 0.001 after BH correction within each cohort"
+    )
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    panel.grid = element_blank(),
+    axis.text = element_text(colour = "black", size = 18),
+    strip.text = element_text(face = "bold", size = 16),
+    plot.title = element_text(face = "bold", size = 17),
+    panel.spacing = unit(1.5, "lines"),
+    legend.position = "right"
+  )
+
+cor_occupation |>
+  filter(p < 0.05) |>
+  select(year, occupation, exam, n_group, n, rho, p, p_adj)
+
+cor_occupation |>
+  filter(p_adj < 0.05) |>
+  select(year, occupation, exam, n_group, n, rho, p, p_adj)
+```
+
+
 # Степик и дисциплины / отчисление
 
-
-```{r}
+```{r stepik-score-vs-outcomes}
 #| label: fig-stepik-outcomes
 #| fig-width: 13
 #| fig-height: 5
@@ -940,9 +1404,15 @@ cor_year |>
 
 library(tidyverse)
 
-entry <- read_csv("data/joined/entrance/entry_summed_scores.csv")
-grades <- read_csv("data/joined/final/final_grades_general_join.csv")
-students <- read_csv("data/joined/is_expelled.csv")
+entry <- read_csv(
+  "data/joined/entrance/entry_summed_scores.csv",
+  show_col_types = F
+)
+grades <- read_csv(
+  "data/joined/final/final_grades_general_join.csv",
+  show_col_types = F
+)
+students <- read_csv("data/joined/is_expelled.csv", show_col_types = F)
 
 exams <- entry |>
   transmute(
@@ -1002,7 +1472,7 @@ cor_year <- exams |>
       labels = c(
         "Dropout",
         "Multivariable analysis",
-        "Probability theory and biostatistics"
+        "Probability theory\nand biostatistics"
       )
     ),
     label = sprintf("%.2f%s\nn = %d", rho, significance, n)
@@ -1020,7 +1490,7 @@ ggplot(cor_year, aes(x = year, y = outcome, fill = rho)) +
   ) +
   scale_x_discrete(position = "top") +
   labs(
-    title = "Stepik score and academic outcomes",
+    title = "Academic outcomes by Stepik score (including expelled students)",
     x = NULL,
     y = NULL,
     caption = "* p < 0.05, ** p < 0.01, *** p < 0.001 after BH correction"
@@ -1028,9 +1498,148 @@ ggplot(cor_year, aes(x = year, y = outcome, fill = rho)) +
   theme_minimal(base_size = 13) +
   theme(
     panel.grid = element_blank(),
-    axis.text = element_text(colour = "black"),
+    axis.text = element_text(colour = "black", size = 16),
     axis.text.x = element_text(face = "bold"),
     plot.title = element_text(face = "bold", size = 16),
     legend.position = "right"
   )
+```
+
+```{r creative-assignment-vs-outcomes}
+#| label: fig-stepik-outcomes
+#| fig-width: 13
+#| fig-height: 5
+#| message: false
+#| warning: false
+
+library(tidyverse)
+
+entry <- read_csv(
+  "data/joined/entrance/entry_summed_scores.csv",
+  show_col_types = F
+)
+grades <- read_csv(
+  "data/joined/final/final_grades_general_join.csv",
+  show_col_types = F
+)
+students <- read_csv("data/joined/is_expelled.csv", show_col_types = F)
+
+exams <- entry |>
+  transmute(
+    id,
+    year = str_replace(str_sub(id, 1, 7), "_", "/"),
+    clin = clin / clin_max * 100
+  )
+
+scores <- grades |>
+  filter(
+    hw == TRUE,
+    course %in% c("tv_stats", "multivar")
+  ) |>
+  transmute(
+    id = stud_id,
+    course,
+    grade = score_hw * 100
+  ) |>
+  pivot_wider(
+    names_from = course,
+    values_from = grade
+  )
+
+cor_year <- exams |>
+  left_join(scores, by = "id") |>
+  left_join(students, by = "id") |>
+  mutate(expelled = as.integer(expelled)) |>
+  pivot_longer(
+    c(tv_stats, multivar, expelled),
+    names_to = "outcome",
+    values_to = "value"
+  ) |>
+  drop_na(clin, value) |>
+  group_by(year, outcome) |>
+  summarise(
+    n = n(),
+    rho = cor(clin, value, method = "spearman"),
+    p = cor.test(
+      clin,
+      value,
+      method = "spearman",
+      exact = FALSE
+    )$p.value,
+    .groups = "drop"
+  ) |>
+  mutate(
+    p_adj = p.adjust(p, method = "BH"),
+    significance = case_when(
+      p_adj < 0.001 ~ "***",
+      p_adj < 0.01 ~ "**",
+      p_adj < 0.05 ~ "*",
+      TRUE ~ ""
+    ),
+    outcome = factor(
+      outcome,
+      levels = c("expelled", "multivar", "tv_stats"),
+      labels = c(
+        "Dropout",
+        "Multivariable analysis",
+        "Probability theory\nand biostatistics"
+      )
+    ),
+    label = sprintf("%.2f%s\nn = %d", rho, significance, n)
+  )
+ggplot(cor_year, aes(x = year, y = outcome, fill = rho)) +
+  geom_tile(colour = "white", linewidth = 1.2) +
+  geom_text(aes(label = label), size = 5) +
+  scale_fill_gradient2(
+    low = "#2166AC",
+    mid = "white",
+    high = "#B2182B",
+    midpoint = 0,
+    limits = c(-1, 1),
+    name = "Spearman's ρ"
+  ) +
+  scale_x_discrete(position = "top") +
+  labs(
+    title = "Academic outcomes by creative assignment (including expelled students)",
+    x = NULL,
+    y = NULL,
+    caption = "* p < 0.05, ** p < 0.01, *** p < 0.001 after BH correction"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    panel.grid = element_blank(),
+    axis.text = element_text(colour = "black", size = 16),
+    axis.text.x = element_text(face = "bold"),
+    plot.title = element_text(face = "bold", size = 16),
+    legend.position = "right"
+  )
+```
+
+
+
+# слайд 8
+
+
+```{r}
+hw <- read_csv("data/joined/hw_grades.csv", show_col_types=F)
+
+hw |>
+  mutate(year = str_sub(stud_id, 1,4)) |>
+  summarise(
+    na_frac = mean(is.na(score)),
+    year = max(year),
+    .by = stud_id
+  ) |>
+  filter(na_frac > 0.87) 
+
+```
+
+
+```{r}
+# hw <- read_csv("data/joined/hw_grades.csv", show_col_types=F)
+# stud <- read_csv("data/joined/is_expelled.csv", show_col_types=F)
+
+hw |>
+  select(stud_id) |>
+  distinct(stud_id)
 ```
