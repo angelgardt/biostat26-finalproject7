@@ -37,7 +37,11 @@ website:
           - eda_template_revised_v2.qmd
     - section: "DAG"
       contents:
-        - DAG.qmd
+        - dag2.qmd
+        - section: "Архив"
+          contents:
+          - DAG.qmd
+
 
 code-fold: true
 code-summary: "Код"
