@@ -826,6 +826,7 @@ cor_occupation |>
   select(year, occupation, exam, n_group, n, rho, p, p_adj)
 ```
 
+# Связь итогового балла со вступительным
 
 ```{r}
 #| label: fig-stepik-overall-correlations
@@ -863,7 +864,7 @@ cor_year <- scores |>
   group_by(year) |>
   summarise(
     n = n(),
-    rho = cor(stepik, overall, method = "pearson"),
+    rho = cor(stepik, overall, method = "spearman"),
     p = cor.test(
       stepik,
       overall,
