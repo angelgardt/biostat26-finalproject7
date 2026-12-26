@@ -1860,6 +1860,7 @@ fit_entry_cohortxclin %>%
 ```{r}
 library(lme4)
 library(lmerTest)
+library(broom.mixed)
 ```
 
 Поскольку когорта (год набора) является выборкой уровней из всех возможных, логичнее учесть его в модели как случайный эффект.
@@ -1947,8 +1948,10 @@ specific_expelled
 
 Учитываются только обязательные ДЗ на оценку (не зачет) и по ним для каждого студента вычисляется средний балл. Если оценки за ДЗ у студента нет, то ДЗ входит в общую сумму нулем (0, не NA) и, таким образом, отражается в средней оценке студента.
 
+`NB`: Если ДЗ не сдано на момент первых двух месяцев, то оно и позже будет несданным. В связи с этим правомерно учитывать несданные ДЗ как оцененные на ноль в модели.
+
 $$
-\text{expulsion} = \beta_0 + \beta_1 m(HW)  + \sum_{k=2021}^{2025} \mathbb{I}(\text{cohort} = k) + \varepsilon
+\text{expulsion} = \beta_0 + \beta_1 m(HW)  + \eta(\text{cohort} = k) + \varepsilon
 $$
 ```{r}
 first_half_hw <- hw |>
@@ -1978,7 +1981,6 @@ mean_first_half_hw <- first_half_hw |>
 
 
 ```{r}
-library(broom.mixed)
 expulsion_mean_model <- glmer(
   expelled ~ mean_pct + (1 | year),
   data = mean_first_half_hw,
@@ -2018,7 +2020,7 @@ tidy(
 
 
 $$
-\text{expulsion} = \beta_0 + \beta_1 HW_{ebm} + \beta_1 HW_{tv-stats} + \beta_1 HW_{data-viz}  + \sum_{k=2023}^{2025} \mathbb{I}(\text{cohort} = k) + \varepsilon
+\text{expulsion} = \beta_0 + \beta_1 HW_{ebm} + \beta_1 HW_{tv-stats} + \beta_1 HW_{data-viz} + \eta(\text{cohort} = k) + \varepsilon
 $$
 
 ```{r}
@@ -2078,11 +2080,9 @@ tidy(
     Предиктор = term,
     OR = estimate,
     `SE(logit)` = std.error,
-    # z           = statistic,
     p = p.value,
     `95% ДИ, ниж.` = conf.low,
     `95% ДИ, верхн.` = conf.high
   ) |>
   mutate(across(where(is.numeric), ~ round(.x, 3)))
 ```
-
