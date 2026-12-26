@@ -12,6 +12,7 @@ execute:
 #| include: false
 
 library(tidyverse) # подключаем пакеты
+library(broom)
 ```
 
 ```{r}
