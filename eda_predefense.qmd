@@ -13,6 +13,7 @@ execute:
 
 library(tidyverse) # подключаем пакеты
 library(broom)
+library(broom.mixed)
 ```
 
 ```{r}
@@ -2005,7 +2006,8 @@ tidy(
     `95% ДИ, ниж.` = conf.low,
     `95% ДИ, верхн.` = conf.high
   ) |>
-  mutate(across(where(is.numeric), ~ round(.x, 3)))
+  mutate(across(where(is.numeric), ~ round(.x, 3))) %>% 
+  knitr::kable()
 ```
 
 
@@ -2085,5 +2087,6 @@ tidy(
     `95% ДИ, ниж.` = conf.low,
     `95% ДИ, верхн.` = conf.high
   ) |>
-  mutate(across(where(is.numeric), ~ round(.x, 3)))
+  mutate(across(where(is.numeric), ~ round(.x, 3))) %>% 
+  knitr::kable()
 ```
