@@ -1987,24 +1987,8 @@ expulsion_mean_model <- glmer(
   family = binomial(link = "logit")
 )
 
-tidy(
-  expulsion_mean_model,
-  effects = "fixed",
-  exponentiate = TRUE,
-  conf.int = TRUE
-) |>
-  filter(term != "(Intercept)") |>
-  select(term, estimate, std.error, conf.low, conf.high, p.value) |>
-  rename(
-    Предиктор = term,
-    OR = estimate,
-    `SE(logit)` = std.error,
-    # z           = statistic,
-    p = p.value,
-    `95% ДИ, ниж.` = conf.low,
-    `95% ДИ, верхн.` = conf.high
-  ) |>
-  mutate(across(where(is.numeric), ~ round(.x, 3)))
+expulsion_mean_model |> summary()
+
 ```
 
 
@@ -2068,21 +2052,6 @@ expulsion_sep_model <- glmer(
   family = binomial(link = "logit")
 )
 
-tidy(
-  expulsion_sep_model,
-  effects = "fixed",
-  exponentiate = TRUE,
-  conf.int = TRUE
-) |>
-  filter(term != "(Intercept)") |>
-  select(term, estimate, std.error, conf.low, conf.high, p.value) |>
-  rename(
-    Предиктор = term,
-    OR = estimate,
-    `SE(logit)` = std.error,
-    p = p.value,
-    `95% ДИ, ниж.` = conf.low,
-    `95% ДИ, верхн.` = conf.high
-  ) |>
-  mutate(across(where(is.numeric), ~ round(.x, 3)))
+expulsion_sep_model |> summary()
+
 ```
